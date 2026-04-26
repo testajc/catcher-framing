@@ -79,13 +79,13 @@
                     <thead>
                         <tr>
                             <th style="text-align:left">Catcher</th>
-                            <th>Called</th>
-                            <th>Act Str</th>
-                            <th>Exp Str</th>
-                            <th>SAE</th>
-                            <th>SAE/100</th>
-                            <th>Frm Runs</th>
-                            <th>FR/100</th>
+                            <th title="Total called pitches (balls + called strikes) received by this catcher" style="cursor:help">Called</th>
+                            <th title="Actual called strikes received" style="cursor:help">Act Str</th>
+                            <th title="Expected called strikes based on pitch location, count, and pitch type — what an average catcher would receive" style="cursor:help">Exp Str</th>
+                            <th title="Strikes Above Expected — how many extra strikes this catcher gained (positive) or lost (negative) compared to model expectation" style="cursor:help">SAE</th>
+                            <th title="Strikes Above Expected per 100 called pitches — rate stat for comparing catchers with different sample sizes" style="cursor:help">SAE/100</th>
+                            <th title="Framing Runs — SAE weighted by count leverage. A gained strike on a 3-2 count is worth more than on 0-0. Positive = runs saved for the defense" style="cursor:help">Frm Runs</th>
+                            <th title="Framing Runs per 100 called pitches — rate stat for comparing catchers" style="cursor:help">FR/100</th>
                         </tr>
                     </thead>
                     <tbody id="tableBody"></tbody>
@@ -99,7 +99,10 @@
                 <label style="color:#c0a080;font-size:0.8rem;margin-right:8px">Catcher:</label>
                 <select id="catcherSelect" onchange="drawScatter()"></select>
             </div>
-            <canvas id="scatterCanvas" width="500" height="500" style="width:100%;max-width:500px;height:auto;display:block;margin:0 auto"></canvas>
+            <div id="scatterWrap" style="position:relative;width:100%;max-width:500px;margin:0 auto">
+                <canvas id="scatterCanvas" width="500" height="500" style="width:100%;height:auto;display:block"></canvas>
+                <div id="scatterDots" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none"></div>
+            </div>
             <div style="display:flex;justify-content:center;gap:20px;margin-top:8px;font-size:0.75rem;color:#888">
                 <span><span style="color:#27ae60">&#9679;</span> Strike gained</span>
                 <span><span style="color:#e74c3c">&#9679;</span> Strike lost</span>
@@ -373,12 +376,17 @@ function drawScatter() {
     const W = canvas.width, H = canvas.height;
     ctx.clearRect(0, 0, W, H);
 
+    const dotsDiv = document.getElementById('scatterDots');
+    dotsDiv.innerHTML = '';
+
     const sel = document.getElementById('catcherSelect').value;
     const pitches = sel === 'ALL' ? framingData.pitches : framingData.pitches.filter(p => p.catcher === sel);
 
     const m = 40, pW = W - 2*m, pH = H - 2*m;
     const toX = x => m + pW * ((x + 2.5) / 5);
     const toY = z => m + pH * (1 - z / 5);
+    const toPctX = x => (toX(x) / W) * 100;
+    const toPctY = z => (toY(z) / H) * 100;
 
     // Zone
     ctx.strokeStyle = '#B29D6C'; ctx.lineWidth = 2;
@@ -391,6 +399,23 @@ function drawScatter() {
         else if (p.sae > 0) color = `rgba(39,174,96,${Math.min(Math.abs(p.sae)*1.5,0.85)})`;
         else color = `rgba(231,76,60,${Math.min(Math.abs(p.sae)*1.5,0.85)})`;
         ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI*2); ctx.fillStyle = color; ctx.fill();
+
+        // Tooltip overlay
+        const callStr = p.called_strike ? 'Called Strike' : 'Called Ball';
+        const saeSign = p.sae > 0 ? '+' : '';
+        const tooltip = [
+            `${p.pitcher} to ${p.batter}`,
+            `Catcher: ${p.catcher}`,
+            `Count: ${p.count}`,
+            `Pitch: ${p.pitch_type}`,
+            `${callStr} (P(strike): ${(p.prob * 100).toFixed(1)}%)`,
+            `SAE: ${saeSign}${p.sae.toFixed(3)}`,
+        ].filter(Boolean).join('\n');
+
+        const dot = document.createElement('div');
+        dot.title = tooltip;
+        dot.style.cssText = `position:absolute;left:${toPctX(p.plate_x)}%;top:${toPctY(p.plate_z)}%;width:10px;height:10px;margin-left:-5px;margin-top:-5px;border-radius:50%;cursor:pointer;pointer-events:auto;background:transparent;`;
+        dotsDiv.appendChild(dot);
     });
 
     ctx.fillStyle = '#666'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
