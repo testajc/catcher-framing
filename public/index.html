@@ -38,6 +38,29 @@
         select { padding: 6px 10px; background: #1a0a0e; color: #e0e0e0; border: 1px solid #5a2030; border-radius: 6px; font-size: 0.85rem; }
         .methodology { color: #888; font-size: 0.8rem; line-height: 1.6; margin-top: 16px; }
         .methodology h4 { color: #B29D6C; margin: 12px 0 4px; font-size: 0.85rem; }
+        .tab-bar { display: flex; justify-content: center; gap: 0; background: #1a0a0e; border-bottom: 2px solid #5a2030; }
+        .tab { padding: 12px 32px; font-size: 0.95rem; font-weight: 600; color: #888; background: transparent; border: none; cursor: pointer; border-bottom: 3px solid transparent; transition: all 0.2s; }
+        .tab:hover { color: #c0a080; }
+        .tab.active { color: #B29D6C; border-bottom-color: #B29D6C; }
+        .season-section { display: none; }
+        .season-section.visible { display: block; }
+        .game-section { display: block; }
+        .game-section.hidden { display: none; }
+        .strip-row { display: flex; align-items: center; padding: 6px 12px; border-bottom: 1px solid #2a1018; cursor: pointer; transition: background 0.15s; }
+        .strip-row:hover { background: rgba(178,157,108,0.08); }
+        .strip-label { width: 140px; min-width: 100px; font-size: 0.85rem; font-weight: 600; color: #e0e0e0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .strip-bar-wrap { flex: 1; position: relative; height: 18px; }
+        .strip-bar { position: absolute; top: 0; height: 18px; border-radius: 3px; transition: width 0.3s; }
+        .strip-val { width: 60px; text-align: right; font-size: 0.82rem; font-weight: 700; }
+        .stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .stat-card { background: #1a0a0e; border: 1px solid #5a2030; border-radius: 8px; padding: 14px; text-align: center; }
+        .stat-card .label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; color: #888; margin-bottom: 4px; }
+        .stat-card .value { font-size: 1.3rem; font-weight: 800; }
+        .btn-outline { background: transparent; color: #e74c3c; border: 1px solid #e74c3c; padding: 8px 18px; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+        .btn-outline:hover { background: rgba(231,76,60,0.1); }
+        .back-link { color: #B29D6C; font-size: 0.85rem; cursor: pointer; margin-bottom: 12px; display: inline-block; }
+        .back-link:hover { text-decoration: underline; }
+        .file-tag { display: inline-block; background: #2a1018; border: 1px solid #5a2030; border-radius: 4px; padding: 2px 8px; margin: 2px; font-size: 0.78rem; color: #c0a080; }
     </style>
 </head>
 <body>
@@ -47,7 +70,97 @@
     <p>Boston College Baseball Analytics</p>
 </div>
 
+<div class="tab-bar">
+    <button class="tab active" id="tabGame" onclick="switchTab('game')">Game Report</button>
+    <button class="tab" id="tabSeason" onclick="switchTab('season')">Season Analysis</button>
+</div>
+
 <div class="container">
+
+<!-- ═══ SEASON ANALYSIS SECTION ═══ -->
+<div class="season-section" id="seasonSection">
+    <div class="card">
+        <h2>Upload Season Data</h2>
+        <p style="color:#c0a080;font-size:0.9rem;margin-bottom:12px">Upload TruMedia catcher pitch log CSVs. Data persists across page reloads.</p>
+        <div id="seasonFileList" style="margin-bottom:10px"></div>
+        <div class="upload-zone" id="seasonDropZone">
+            <input type="file" accept=".csv" id="seasonCsvFiles" multiple onchange="handleSeasonFiles(this)">
+            <div class="icon">&#128202;</div>
+            <p>Drag & drop TruMedia CSV file(s) or click to browse</p>
+            <div class="filename" id="seasonFileNames"></div>
+        </div>
+        <div class="btn-row" style="display:flex;justify-content:center;gap:12px">
+            <button class="btn" id="seasonAnalyzeBtn" onclick="seasonAnalyze()" disabled>Analyze Season</button>
+            <button class="btn-outline" id="seasonClearBtn" onclick="seasonClearAll()">Clear All</button>
+        </div>
+        <div class="error" id="seasonError"></div>
+    </div>
+
+    <div class="loading" id="seasonLoading">
+        <div class="spinner"></div>
+        <p>Processing season data...</p>
+    </div>
+
+    <div id="seasonResults" style="display:none">
+        <!-- Leaderboard view -->
+        <div id="seasonLeaderboardView">
+            <div class="card">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+                    <h3>Season Framing Leaderboard</h3>
+                    <span id="seasonSummary" style="color:#c0a080;font-size:0.85rem"></span>
+                </div>
+                <div style="overflow-x:auto">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="text-align:left">Catcher</th>
+                                <th title="Total called pitches">Called</th>
+                                <th title="Strikes Above Expected per 100 called pitches">SAE/100</th>
+                                <th title="Framing Runs per 100 called pitches — primary ranking stat">FR/100</th>
+                                <th title="Total Strikes Above Expected">Total SAE</th>
+                                <th title="Total Framing Runs">Total FR</th>
+                            </tr>
+                        </thead>
+                        <tbody id="seasonTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>FR/100 Rankings</h3>
+                <div id="seasonStripChart"></div>
+            </div>
+        </div>
+
+        <!-- Catcher detail view -->
+        <div id="seasonDetailView" style="display:none">
+            <div class="card">
+                <span class="back-link" onclick="seasonBackToLeaderboard()">&larr; Back to Leaderboard</span>
+                <h2 id="seasonDetailName" style="margin-top:8px"></h2>
+                <div class="stat-cards" id="seasonDetailCards"></div>
+            </div>
+            <div class="card">
+                <h3>Count Breakdown</h3>
+                <div style="overflow-x:auto">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="text-align:left">Count</th>
+                                <th>Called</th>
+                                <th>SAE</th>
+                                <th>FR</th>
+                            </tr>
+                        </thead>
+                        <tbody id="seasonCountTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ GAME REPORT SECTION ═══ -->
+<div class="game-section" id="gameSection">
     <div class="card">
         <h2>Upload Game Data</h2>
         <p style="color:#c0a080;font-size:0.9rem;margin-bottom:16px">Upload Trackman or TruMedia pitch log CSVs to analyze catcher framing. Select multiple files to analyze across games.</p>
@@ -185,7 +298,8 @@
             <p>17-inch plate width plus ball-radius buffer (1.45 in). Vertical zone: 1.55 to 3.40 feet (league average).</p>
         </div>
     </div>
-</div>
+</div><!-- end game-section -->
+</div><!-- end container -->
 
 <script>
 // ── Model weights (loaded from JSON) ──
@@ -741,6 +855,254 @@ function drawBorderlineLeaderboard() {
         </tr>`;
     }).join('');
 }
+
+// ════════════════════════════════════════════════════════
+// ═══ TAB SWITCHING ═══
+// ════════════════════════════════════════════════════════
+function switchTab(tab) {
+    document.getElementById('tabGame').classList.toggle('active', tab === 'game');
+    document.getElementById('tabSeason').classList.toggle('active', tab === 'season');
+    document.getElementById('gameSection').classList.toggle('hidden', tab !== 'game');
+    const ss = document.getElementById('seasonSection');
+    ss.classList.toggle('visible', tab === 'season');
+    // Auto-display stored season data when switching to season tab
+    if (tab === 'season' && seasonLeaderboard.length > 0 && document.getElementById('seasonResults').style.display === 'none') {
+        seasonDisplayResults();
+    }
+}
+
+// ════════════════════════════════════════════════════════
+// ═══ SEASON ANALYSIS ═══
+// ════════════════════════════════════════════════════════
+let seasonPitches = [];   // all processed pitches for season mode
+let seasonLeaderboard = [];
+let seasonPendingFiles = [];
+
+// ── localStorage persistence ──
+const SEASON_STORAGE_KEY = 'catcher_framing_season_data';
+
+function seasonSaveToStorage(rawRows) {
+    try { localStorage.setItem(SEASON_STORAGE_KEY, JSON.stringify(rawRows)); } catch(e) { console.warn('localStorage save failed', e); }
+}
+function seasonLoadFromStorage() {
+    try {
+        const d = localStorage.getItem(SEASON_STORAGE_KEY);
+        return d ? JSON.parse(d) : null;
+    } catch(e) { return null; }
+}
+
+// ── File handling ──
+function handleSeasonFiles(input) {
+    seasonPendingFiles = Array.from(input.files);
+    document.getElementById('seasonFileNames').textContent = seasonPendingFiles.length === 1 ? seasonPendingFiles[0].name : seasonPendingFiles.length + ' files';
+    document.getElementById('seasonAnalyzeBtn').disabled = false;
+}
+
+const sdz = document.getElementById('seasonDropZone');
+sdz.addEventListener('dragover', e => { e.preventDefault(); });
+sdz.addEventListener('dragleave', () => {});
+
+// ── Scoring logic ──
+function seasonScorePitches(csvRows) {
+    const results = [];
+    csvRows.forEach(r => {
+        const outcome = (r.pitchOutcome || '').trim();
+        if (outcome !== 'SL' && outcome !== 'Ball') return;
+        const probSL = parseFloat(r.probSL);
+        if (isNaN(probSL)) return;
+        const catcher = (r.catcherAbbrevName || '').trim();
+        if (!catcher) return;
+        const count = (r.count || '0-0').trim();
+        const called_strike = outcome === 'SL' ? 1 : 0;
+        const sae = called_strike - probSL;
+        const rv = COUNT_RV[count] || -0.05;
+        const framing_runs = sae * rv * -1;
+        results.push({ catcher, count, called_strike, probSL, sae, framing_runs });
+    });
+    return results;
+}
+
+function seasonBuildLeaderboard(pitches) {
+    const catchers = {};
+    pitches.forEach(p => {
+        if (!catchers[p.catcher]) catchers[p.catcher] = { catcher: p.catcher, called: 0, total_sae: 0, total_fr: 0, pitches: [] };
+        const c = catchers[p.catcher];
+        c.called++;
+        c.total_sae += p.sae;
+        c.total_fr += p.framing_runs;
+        c.pitches.push(p);
+    });
+    return Object.values(catchers).map(c => ({
+        ...c,
+        sae_per_100: c.called > 0 ? Math.round(c.total_sae / c.called * 10000) / 100 : 0,
+        fr_per_100: c.called > 0 ? Math.round(c.total_fr / c.called * 10000) / 100 : 0,
+        total_sae: Math.round(c.total_sae * 10) / 10,
+        total_fr: Math.round(c.total_fr * 100) / 100,
+    })).sort((a, b) => b.fr_per_100 - a.fr_per_100);
+}
+
+// ── Main analyze ──
+async function seasonAnalyze() {
+    document.getElementById('seasonResults').style.display = 'none';
+    document.getElementById('seasonLoading').classList.add('visible');
+    document.getElementById('seasonError').classList.remove('visible');
+
+    try {
+        let allRawRows = seasonLoadFromStorage() || [];
+
+        // Parse new files
+        for (const file of seasonPendingFiles) {
+            const text = await file.text();
+            const rows = parseCSV(text);
+            allRawRows = allRawRows.concat(rows);
+        }
+        seasonPendingFiles = [];
+
+        if (allRawRows.length === 0) throw new Error('No data found. Upload TruMedia CSVs.');
+
+        seasonSaveToStorage(allRawRows);
+        seasonPitches = seasonScorePitches(allRawRows);
+
+        if (seasonPitches.length === 0) throw new Error('No called pitches (SL or Ball) found in uploaded data.');
+
+        seasonLeaderboard = seasonBuildLeaderboard(seasonPitches);
+        seasonDisplayResults();
+    } catch (e) {
+        document.getElementById('seasonError').textContent = e.message;
+        document.getElementById('seasonError').classList.add('visible');
+    } finally {
+        document.getElementById('seasonLoading').classList.remove('visible');
+    }
+}
+
+function seasonDisplayResults() {
+    document.getElementById('seasonResults').style.display = 'block';
+    document.getElementById('seasonLeaderboardView').style.display = 'block';
+    document.getElementById('seasonDetailView').style.display = 'none';
+
+    const total = seasonPitches.length;
+    const cs = seasonPitches.filter(p => p.called_strike).length;
+    document.getElementById('seasonSummary').textContent = total + ' called pitches | ' + (cs / total * 100).toFixed(1) + '% CS rate';
+
+    // Leaderboard table
+    const tbody = document.getElementById('seasonTableBody');
+    tbody.innerHTML = seasonLeaderboard.map(c => {
+        const sc = c.total_sae > 0 ? '#27ae60' : c.total_sae < 0 ? '#e74c3c' : '#aab7c4';
+        const fc = c.total_fr > 0 ? '#27ae60' : c.total_fr < 0 ? '#e74c3c' : '#aab7c4';
+        const ss = c.sae_per_100 > 0 ? '+' : '', fs = c.fr_per_100 > 0 ? '+' : '';
+        const tss = c.total_sae > 0 ? '+' : '', tfs = c.total_fr > 0 ? '+' : '';
+        return '<tr style="cursor:pointer" onclick="seasonShowDetail(\'' + c.catcher.replace(/'/g, "\\'") + '\')">' +
+            '<td style="text-align:left;font-weight:600">' + c.catcher + '</td>' +
+            '<td>' + c.called + '</td>' +
+            '<td style="color:' + sc + '">' + ss + c.sae_per_100 + '</td>' +
+            '<td style="color:' + fc + ';font-weight:700">' + fs + c.fr_per_100 + '</td>' +
+            '<td style="color:' + sc + '">' + tss + c.total_sae + '</td>' +
+            '<td style="color:' + fc + '">' + tfs + c.total_fr + '</td>' +
+            '</tr>';
+    }).join('');
+
+    // Strip chart
+    seasonDrawStrip();
+}
+
+function seasonDrawStrip() {
+    const wrap = document.getElementById('seasonStripChart');
+    if (seasonLeaderboard.length === 0) { wrap.innerHTML = '<p style="color:#888;text-align:center">No data</p>'; return; }
+    const maxAbs = Math.max(...seasonLeaderboard.map(c => Math.abs(c.fr_per_100)), 0.1);
+    wrap.innerHTML = seasonLeaderboard.map(c => {
+        const pct = Math.abs(c.fr_per_100) / maxAbs * 50;
+        const isPos = c.fr_per_100 >= 0;
+        const color = isPos ? '#27ae60' : '#e74c3c';
+        const sign = isPos ? '+' : '';
+        const barStyle = isPos
+            ? 'left:50%;width:' + pct + '%;background:' + color
+            : 'right:50%;width:' + pct + '%;background:' + color;
+        return '<div class="strip-row" onclick="seasonShowDetail(\'' + c.catcher.replace(/'/g, "\\'") + '\')">' +
+            '<div class="strip-label">' + c.catcher + '</div>' +
+            '<div class="strip-bar-wrap">' +
+                '<div style="position:absolute;left:50%;top:0;width:1px;height:18px;background:#5a2030"></div>' +
+                '<div class="strip-bar" style="' + barStyle + '"></div>' +
+            '</div>' +
+            '<div class="strip-val" style="color:' + color + '">' + sign + c.fr_per_100 + '</div>' +
+            '</div>';
+    }).join('');
+}
+
+// ── Detail view ──
+function seasonShowDetail(catcherName) {
+    document.getElementById('seasonLeaderboardView').style.display = 'none';
+    document.getElementById('seasonDetailView').style.display = 'block';
+
+    const entry = seasonLeaderboard.find(c => c.catcher === catcherName);
+    if (!entry) return;
+
+    document.getElementById('seasonDetailName').textContent = catcherName;
+
+    const valColor = v => v > 0 ? '#27ae60' : v < 0 ? '#e74c3c' : '#e0e0e0';
+    const sign = v => v > 0 ? '+' : '';
+
+    document.getElementById('seasonDetailCards').innerHTML =
+        '<div class="stat-card"><div class="label">Called Pitches</div><div class="value" style="color:#e0e0e0">' + entry.called + '</div></div>' +
+        '<div class="stat-card"><div class="label">SAE/100</div><div class="value" style="color:' + valColor(entry.sae_per_100) + '">' + sign(entry.sae_per_100) + entry.sae_per_100 + '</div></div>' +
+        '<div class="stat-card"><div class="label">FR/100</div><div class="value" style="color:' + valColor(entry.fr_per_100) + '">' + sign(entry.fr_per_100) + entry.fr_per_100 + '</div></div>' +
+        '<div class="stat-card"><div class="label">Total SAE</div><div class="value" style="color:' + valColor(entry.total_sae) + '">' + sign(entry.total_sae) + entry.total_sae + '</div></div>' +
+        '<div class="stat-card"><div class="label">Total FR</div><div class="value" style="color:' + valColor(entry.total_fr) + '">' + sign(entry.total_fr) + entry.total_fr + '</div></div>';
+
+    // Count breakdown
+    const countMap = {};
+    entry.pitches.forEach(p => {
+        if (!countMap[p.count]) countMap[p.count] = { count: p.count, n: 0, sae: 0, fr: 0 };
+        countMap[p.count].n++;
+        countMap[p.count].sae += p.sae;
+        countMap[p.count].fr += p.framing_runs;
+    });
+    const countRows = Object.values(countMap).sort((a, b) => {
+        const [ab, as_] = a.count.split('-').map(Number);
+        const [bb, bs] = b.count.split('-').map(Number);
+        return ab - bb || as_ - bs;
+    });
+    document.getElementById('seasonCountTable').innerHTML = countRows.map(c => {
+        const sae = Math.round(c.sae * 10) / 10;
+        const fr = Math.round(c.fr * 100) / 100;
+        const sc = sae > 0 ? '#27ae60' : sae < 0 ? '#e74c3c' : '#aab7c4';
+        const fc = fr > 0 ? '#27ae60' : fr < 0 ? '#e74c3c' : '#aab7c4';
+        return '<tr><td style="text-align:left;font-weight:600">' + c.count + '</td>' +
+            '<td>' + c.n + '</td>' +
+            '<td style="color:' + sc + ';font-weight:700">' + (sae > 0 ? '+' : '') + sae + '</td>' +
+            '<td style="color:' + fc + ';font-weight:700">' + (fr > 0 ? '+' : '') + fr + '</td></tr>';
+    }).join('');
+}
+
+function seasonBackToLeaderboard() {
+    document.getElementById('seasonDetailView').style.display = 'none';
+    document.getElementById('seasonLeaderboardView').style.display = 'block';
+}
+
+// ── Clear all ──
+function seasonClearAll() {
+    if (!confirm('Clear all season data? This cannot be undone.')) return;
+    localStorage.removeItem(SEASON_STORAGE_KEY);
+    seasonPitches = [];
+    seasonLeaderboard = [];
+    seasonPendingFiles = [];
+    document.getElementById('seasonResults').style.display = 'none';
+    document.getElementById('seasonFileNames').textContent = '';
+    document.getElementById('seasonAnalyzeBtn').disabled = true;
+    document.getElementById('seasonCsvFiles').value = '';
+}
+
+// ── Auto-load stored data on page load ──
+(function initSeason() {
+    const stored = seasonLoadFromStorage();
+    if (stored && stored.length > 0) {
+        seasonPitches = seasonScorePitches(stored);
+        if (seasonPitches.length > 0) {
+            seasonLeaderboard = seasonBuildLeaderboard(seasonPitches);
+            // Enable analyze button so user can add more files
+            document.getElementById('seasonAnalyzeBtn').disabled = false;
+        }
+    }
+})();
 </script>
 </body>
 </html>
