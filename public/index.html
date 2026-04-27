@@ -7,13 +7,14 @@
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0d0507; color: #e0e0e0; min-height: 100vh; }
-        .header { background: #8B2240; padding: 16px 24px; text-align: center; }
+        .header { background: #8B2240; border-bottom: 3px solid #B29D6C; padding: 16px 24px; text-align: center; }
         .header h1 { font-size: 1.4rem; font-weight: 800; color: #fff; }
         .header p { color: #d4c5a0; font-size: 0.8rem; margin-top: 4px; }
-        .container { max-width: 900px; margin: 0 auto; padding: 20px; }
+        .container { max-width: 1100px; margin: 0 auto; padding: 20px; }
         .card { background: #1a0a0e; border: 1px solid #5a2030; border-radius: 10px; padding: 24px; margin-bottom: 16px; }
         .upload-zone { border: 2px dashed #8C2332; border-radius: 10px; padding: 40px 20px; text-align: center; cursor: pointer; transition: all 0.2s; position: relative; margin-bottom: 16px; }
         .upload-zone:hover { border-color: #B29D6C; background: rgba(140,35,50,0.1); }
+        .upload-zone.dragover { border-color: #B29D6C; background: rgba(140,35,50,0.15); }
         .upload-zone input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 2; }
         .upload-zone .icon { font-size: 2.5rem; margin-bottom: 12px; }
         .upload-zone p { color: #c0a080; }
@@ -52,15 +53,17 @@
         .strip-bar-wrap { flex: 1; position: relative; height: 18px; }
         .strip-bar { position: absolute; top: 0; height: 18px; border-radius: 3px; transition: width 0.3s; }
         .strip-val { width: 60px; text-align: right; font-size: 0.82rem; font-weight: 700; }
-        .stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px; }
-        .stat-card { background: #1a0a0e; border: 1px solid #5a2030; border-radius: 8px; padding: 14px; text-align: center; }
+        .stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 16px; }
+        .stat-card { background: #0d0507; border: 1px solid #5a2030; border-radius: 8px; padding: 12px; text-align: center; }
         .stat-card .label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; color: #888; margin-bottom: 4px; }
-        .stat-card .value { font-size: 1.3rem; font-weight: 800; }
+        .stat-card .value { font-size: 1.2rem; font-weight: 800; }
         .btn-outline { background: transparent; color: #e74c3c; border: 1px solid #e74c3c; padding: 8px 18px; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
         .btn-outline:hover { background: rgba(231,76,60,0.1); }
         .back-link { color: #B29D6C; font-size: 0.85rem; cursor: pointer; margin-bottom: 12px; display: inline-block; }
         .back-link:hover { text-decoration: underline; }
         .file-tag { display: inline-block; background: #2a1018; border: 1px solid #5a2030; border-radius: 4px; padding: 2px 8px; margin: 2px; font-size: 0.78rem; color: #c0a080; }
+        .catcher-card { background: #0d0507; border: 1px solid #5a2030; border-radius: 8px; padding: 12px 16px; cursor: pointer; transition: border-color 0.2s; display: flex; justify-content: space-between; align-items: center; }
+        .catcher-card:hover { border-color: #B29D6C; }
     </style>
 </head>
 <body>
@@ -76,88 +79,6 @@
 </div>
 
 <div class="container">
-
-<!-- ═══ SEASON ANALYSIS SECTION ═══ -->
-<div class="season-section" id="seasonSection">
-    <div class="card">
-        <h2>Upload Season Data</h2>
-        <p style="color:#c0a080;font-size:0.9rem;margin-bottom:12px">Upload TruMedia catcher pitch log CSVs. Data persists across page reloads.</p>
-        <div id="seasonFileList" style="margin-bottom:10px"></div>
-        <div class="upload-zone" id="seasonDropZone">
-            <input type="file" accept=".csv" id="seasonCsvFiles" multiple onchange="handleSeasonFiles(this)">
-            <div class="icon">&#128202;</div>
-            <p>Drag & drop TruMedia CSV file(s) or click to browse</p>
-            <div class="filename" id="seasonFileNames"></div>
-        </div>
-        <div class="btn-row" style="display:flex;justify-content:center;gap:12px">
-            <button class="btn" id="seasonAnalyzeBtn" onclick="seasonAnalyze()" disabled>Analyze Season</button>
-            <button class="btn-outline" id="seasonClearBtn" onclick="seasonClearAll()">Clear All</button>
-        </div>
-        <div class="error" id="seasonError"></div>
-    </div>
-
-    <div class="loading" id="seasonLoading">
-        <div class="spinner"></div>
-        <p>Processing season data...</p>
-    </div>
-
-    <div id="seasonResults" style="display:none">
-        <!-- Leaderboard view -->
-        <div id="seasonLeaderboardView">
-            <div class="card">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-                    <h3>Season Framing Leaderboard</h3>
-                    <span id="seasonSummary" style="color:#c0a080;font-size:0.85rem"></span>
-                </div>
-                <div style="overflow-x:auto">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th style="text-align:left">Catcher</th>
-                                <th title="Total called pitches">Called</th>
-                                <th title="Strikes Above Expected per 100 called pitches">SAE/100</th>
-                                <th title="Framing Runs per 100 called pitches — primary ranking stat">FR/100</th>
-                                <th title="Total Strikes Above Expected">Total SAE</th>
-                                <th title="Total Framing Runs">Total FR</th>
-                            </tr>
-                        </thead>
-                        <tbody id="seasonTableBody"></tbody>
-                    </table>
-                </div>
-            </div>
-
-            <div class="card">
-                <h3>FR/100 Rankings</h3>
-                <div id="seasonStripChart"></div>
-            </div>
-        </div>
-
-        <!-- Catcher detail view -->
-        <div id="seasonDetailView" style="display:none">
-            <div class="card">
-                <span class="back-link" onclick="seasonBackToLeaderboard()">&larr; Back to Leaderboard</span>
-                <h2 id="seasonDetailName" style="margin-top:8px"></h2>
-                <div class="stat-cards" id="seasonDetailCards"></div>
-            </div>
-            <div class="card">
-                <h3>Count Breakdown</h3>
-                <div style="overflow-x:auto">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th style="text-align:left">Count</th>
-                                <th>Called</th>
-                                <th>SAE</th>
-                                <th>FR</th>
-                            </tr>
-                        </thead>
-                        <tbody id="seasonCountTable"></tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
 
 <!-- ═══ GAME REPORT SECTION ═══ -->
 <div class="game-section" id="gameSection">
@@ -182,9 +103,10 @@
     </div>
 
     <div class="results" id="results">
+        <!-- Leaderboard Table -->
         <div class="card">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-                <h3>Framing Leaderboard</h3>
+                <h3 style="margin:0;color:#B29D6C">Framing Leaderboard</h3>
                 <span id="summaryStats" style="color:#c0a080;font-size:0.85rem"></span>
             </div>
             <div style="overflow-x:auto">
@@ -194,11 +116,11 @@
                             <th style="text-align:left">Catcher</th>
                             <th title="Total called pitches (balls + called strikes) received by this catcher" style="cursor:help">Called</th>
                             <th title="Actual called strikes received" style="cursor:help">Act Str</th>
-                            <th title="Expected called strikes based on pitch location, count, and pitch type — what an average catcher would receive" style="cursor:help">Exp Str</th>
-                            <th title="Strikes Above Expected — how many extra strikes this catcher gained (positive) or lost (negative) compared to model expectation" style="cursor:help">SAE</th>
-                            <th title="Strikes Above Expected per 100 called pitches — rate stat for comparing catchers with different sample sizes" style="cursor:help">SAE/100</th>
-                            <th title="Framing Runs — SAE weighted by count leverage. A gained strike on a 3-2 count is worth more than on 0-0. Positive = runs saved for the defense" style="cursor:help">Frm Runs</th>
-                            <th title="Framing Runs per 100 called pitches — rate stat for comparing catchers" style="cursor:help">FR/100</th>
+                            <th title="Expected called strikes based on pitch location, count, and pitch type" style="cursor:help">Exp Str</th>
+                            <th title="Strikes Above Expected — extra strikes gained (positive) or lost (negative) vs model expectation" style="cursor:help">SAE</th>
+                            <th title="Strikes Above Expected per 100 called pitches — rate stat for comparing catchers" style="cursor:help">SAE/100</th>
+                            <th title="Framing Runs — SAE weighted by count leverage. Positive = runs saved for the defense" style="cursor:help">Frm Runs</th>
+                            <th title="Framing Runs per 100 called pitches" style="cursor:help">FR/100</th>
                         </tr>
                     </thead>
                     <tbody id="tableBody"></tbody>
@@ -206,6 +128,7 @@
             </div>
         </div>
 
+        <!-- Framing Scatter -->
         <div class="card">
             <h3>Framing Scatter</h3>
             <div style="margin-bottom:8px">
@@ -223,52 +146,28 @@
             </div>
         </div>
 
-        <!-- Catcher Comparison Bar Chart -->
+        <!-- Catcher Comparison Bar Chart (2x resolution) -->
         <div class="card">
             <h3>Catcher Comparison</h3>
-            <canvas id="barCanvas" width="700" height="400" style="width:100%;height:auto;display:block"></canvas>
-            <div style="display:flex;justify-content:center;gap:20px;margin-top:8px;font-size:0.75rem;color:#888">
-                <span><span style="color:#B29D6C">&#9632;</span> SAE</span>
-                <span><span style="color:#e0e0e0">&#9632;</span> Framing Runs</span>
-            </div>
+            <canvas id="barCanvas" width="1400" height="600" style="width:100%;height:auto;display:block"></canvas>
         </div>
 
-        <!-- Strike Probability Heatmap -->
+        <!-- Borderline Shadow Zone Scatter -->
         <div class="card">
-            <h3>Strike Probability Heatmap</h3>
-            <p style="color:#888;font-size:0.78rem;margin-bottom:10px">Model P(called strike) surface — defaults: 1-1 count, RHH, Fastball</p>
-            <div id="heatmapWrap" style="position:relative;width:100%;max-width:500px;margin:0 auto">
-                <canvas id="heatmapCanvas" width="500" height="500" style="width:100%;height:auto;display:block"></canvas>
-            </div>
-            <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;font-size:0.75rem;color:#888">
-                <span style="color:#3498db">Ball</span>
-                <canvas id="heatmapLegend" width="200" height="14" style="border-radius:3px;border:1px solid #5a2030"></canvas>
-                <span style="color:#e74c3c">Strike</span>
-            </div>
-        </div>
-
-        <!-- Borderline Zone Scatter -->
-        <div class="card">
-            <h3>Borderline Pitches</h3>
-            <p style="color:#888;font-size:0.78rem;margin-bottom:10px">Pitches with model probability between 0.2 and 0.8 — the true framing battleground</p>
-            <div style="margin-bottom:8px">
-                <label style="color:#c0a080;font-size:0.8rem;margin-right:8px">Catcher:</label>
-                <select id="borderlineSelect" onchange="drawBorderline()"></select>
-            </div>
-            <div id="borderlineWrap" style="position:relative;width:100%;max-width:500px;margin:0 auto">
-                <canvas id="borderlineCanvas" width="500" height="500" style="width:100%;height:auto;display:block"></canvas>
-            </div>
+            <h3>Borderline "Shadow Zone"</h3>
+            <p style="color:#888;font-size:0.78rem;margin-bottom:4px">Pitches with 20-80% strike probability — where framing matters most</p>
+            <div id="borderlineStats" style="color:#c0a080;font-size:0.85rem;margin-bottom:8px"></div>
+            <canvas id="borderlineCanvas" width="1000" height="1000" style="width:100%;max-width:550px;height:auto;display:block;margin:0 auto"></canvas>
             <div style="display:flex;justify-content:center;gap:20px;margin-top:8px;font-size:0.75rem;color:#888">
-                <span><span style="color:#e74c3c">&#9679;</span> Borderline — Called Strike</span>
-                <span><span style="color:#3498db">&#9679;</span> Borderline — Called Ball</span>
-                <span><span style="color:rgba(100,100,100,0.3)">&#9679;</span> Non-borderline</span>
+                <span><span style="color:#e74c3c">&#9679;</span> Called strike</span>
+                <span><span style="color:#3498db">&#9679;</span> Called ball</span>
+                <span><span style="color:#444">&#9679;</span> Non-borderline</span>
             </div>
-            <p id="borderlineStats" style="color:#c0a080;font-size:0.82rem;margin-top:8px;text-align:center"></p>
         </div>
 
         <!-- Borderline Leaderboard -->
-        <div class="card">
-            <h3>Borderline Leaderboard</h3>
+        <div class="card" id="borderlineTableCard">
+            <h3>Borderline Pitch Framing</h3>
             <p style="color:#888;font-size:0.78rem;margin-bottom:10px">Catchers with 10+ borderline pitches (model P between 0.2 and 0.8)</p>
             <div style="overflow-x:auto">
                 <table>
@@ -286,6 +185,7 @@
             </div>
         </div>
 
+        <!-- Methodology -->
         <div class="card methodology">
             <h3>Methodology</h3>
             <h4>Model</h4>
@@ -299,12 +199,160 @@
         </div>
     </div>
 </div><!-- end game-section -->
+
+<!-- ═══ SEASON ANALYSIS SECTION ═══ -->
+<div class="season-section" id="seasonSection">
+
+    <!-- Season Dashboard -->
+    <div id="seasonDashboard">
+        <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+                <h2 style="margin:0">Season Framing Dashboard</h2>
+                <div>
+                    <span id="seasonDashCount" style="color:#c0a080;font-size:0.85rem;margin-right:12px"></span>
+                </div>
+            </div>
+            <p style="color:#888;font-size:0.8rem;margin-bottom:12px">Upload TruMedia catcher pitch logs below. Data accumulates across uploads and persists in your browser. Uses TruMedia's probSL for expected strike probability.</p>
+
+            <!-- Season Leaderboard Table -->
+            <div id="seasonTableWrap" style="overflow-x:auto;margin-bottom:16px;display:none">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="text-align:left">#</th>
+                            <th style="text-align:left">Catcher</th>
+                            <th title="Total called pitches" style="cursor:help">Called</th>
+                            <th title="Strikes Above Expected per 100 called pitches" style="cursor:help">SAE/100</th>
+                            <th title="Framing Runs per 100 called pitches" style="cursor:help">FR/100</th>
+                            <th title="Total Strikes Above Expected" style="cursor:help">Total SAE</th>
+                            <th title="Total Framing Runs saved" style="cursor:help">Total FR</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="seasonTableBody"></tbody>
+                </table>
+            </div>
+
+            <!-- Leaderboard Bar Chart -->
+            <div id="seasonBarsWrap" style="margin-bottom:16px;display:none">
+                <h3 style="margin:0 0 8px;color:#B29D6C">Catcher Comparison</h3>
+                <canvas id="seasonBarsCanvas" width="1600" height="600" style="width:100%;height:auto;display:block"></canvas>
+            </div>
+
+            <!-- Framing Overview Strip -->
+            <div id="seasonStripWrap" style="margin-bottom:16px;display:none">
+                <h3 style="margin:0 0 4px;color:#B29D6C">Framing Overview</h3>
+                <p style="color:#888;font-size:0.75rem;margin-bottom:12px">Framing Runs per 100 pitches — ranked best to worst</p>
+                <div id="seasonStripChart"></div>
+            </div>
+
+            <!-- Catcher Cards -->
+            <div id="seasonDashGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px"></div>
+            <div id="seasonDashEmpty" style="color:#888;text-align:center;padding:20px;display:none">No catchers saved yet. Upload TruMedia catcher logs below.</div>
+        </div>
+    </div>
+
+    <!-- Season Detail View -->
+    <div id="seasonDetailView" style="display:none">
+        <!-- Header + Stats -->
+        <div class="card" style="margin-bottom:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+                <h2 id="seasonDetailName" style="margin:0"></h2>
+                <button class="btn" onclick="closeSeasonDetail()" style="padding:6px 14px;font-size:0.8rem;background:#5a2030">Back to Dashboard</button>
+            </div>
+            <div id="seasonDetailStats" class="stat-cards"></div>
+        </div>
+
+        <!-- Two-column: Scatter + Zone Heatmap -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+            <div class="card">
+                <h3 style="margin:0 0 8px;color:#B29D6C">Framing Scatter</h3>
+                <canvas id="seasonDetailScatter" width="500" height="500" style="width:100%;height:auto;display:block"></canvas>
+                <div style="display:flex;justify-content:center;gap:16px;margin-top:6px;font-size:0.7rem;color:#888">
+                    <span><span style="color:#27ae60">&#9679;</span> Gained</span>
+                    <span><span style="color:#e74c3c">&#9679;</span> Lost</span>
+                    <span><span style="color:#555">&#9679;</span> Expected</span>
+                </div>
+            </div>
+            <div class="card">
+                <h3 style="margin:0 0 8px;color:#B29D6C">Zone Framing Map</h3>
+                <p style="color:#888;font-size:0.7rem;margin-bottom:6px">SAE/100 by zone region — green = gaining strikes, red = losing</p>
+                <canvas id="seasonZoneHeatmap" width="400" height="400" style="width:100%;height:auto;display:block"></canvas>
+            </div>
+        </div>
+
+        <!-- Two-column: SAE by Count + SAE by Pitch Type -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+            <div class="card">
+                <h3 style="margin:0 0 8px;color:#B29D6C">SAE by Count</h3>
+                <canvas id="seasonCountChart" width="600" height="400" style="width:100%;height:auto;display:block"></canvas>
+            </div>
+            <div class="card">
+                <h3 style="margin:0 0 8px;color:#B29D6C">SAE by Pitch Type</h3>
+                <canvas id="seasonPitchTypeChart" width="600" height="400" style="width:100%;height:auto;display:block"></canvas>
+            </div>
+        </div>
+
+        <!-- Borderline scatter -->
+        <div class="card" style="margin-bottom:8px">
+            <h3 style="margin:0 0 8px;color:#B29D6C">Borderline Pitches (20-80% Strike Prob)</h3>
+            <div id="seasonBorderlineStats" style="color:#c0a080;font-size:0.85rem;margin-bottom:8px"></div>
+            <canvas id="seasonBorderlineScatter" width="500" height="500" style="width:100%;max-width:500px;height:auto;display:block;margin:0 auto"></canvas>
+            <div style="display:flex;justify-content:center;gap:16px;margin-top:6px;font-size:0.7rem;color:#888">
+                <span><span style="color:#e74c3c">&#9679;</span> Called strike</span>
+                <span><span style="color:#3498db">&#9679;</span> Called ball</span>
+                <span><span style="color:#444">&#9679;</span> Non-borderline</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Upload Section -->
+    <div class="card">
+        <h2>Upload TruMedia Catcher Logs</h2>
+        <p style="color:#c0a080;font-size:0.9rem;margin-bottom:16px">Upload catcher pitch log CSVs from TruMedia. Data saves to your browser automatically and accumulates across uploads.</p>
+        <div id="seasonFileList" style="margin-bottom:10px"></div>
+        <div class="upload-zone" id="seasonDropZone">
+            <input type="file" accept=".csv" id="seasonCsvFiles" multiple onchange="handleSeasonFiles(this)">
+            <div class="icon">&#128202;</div>
+            <p>Drag & drop TruMedia CSV file(s) or click to browse</p>
+            <div class="filename" id="seasonFileNames"></div>
+        </div>
+        <div class="btn-row" style="display:flex;justify-content:center;gap:12px">
+            <button class="btn" id="seasonAnalyzeBtn" onclick="seasonAnalyze()" disabled>Analyze Season</button>
+            <button class="btn-outline" id="seasonClearBtn" onclick="seasonClearAll()">Clear All</button>
+        </div>
+        <div class="error" id="seasonError"></div>
+    </div>
+
+    <div class="loading" id="seasonLoading">
+        <div class="spinner"></div>
+        <p>Processing season data...</p>
+    </div>
+
+    <!-- Season Methodology -->
+    <div class="card methodology" id="seasonMethodology" style="display:none">
+        <h3>Season Analysis Methodology</h3>
+        <h4>Data Source</h4>
+        <p>Uses TruMedia's probSL (probability of a called strike) directly as the expected strike probability. No local model is applied — this leverages TruMedia's trained model which accounts for pitch location, movement, count, umpire tendencies, and more.</p>
+        <h4>Filtering</h4>
+        <p>Only pitches with pitchOutcome = "SL" (called strike) or "Ball" (called ball) are included. Batted balls in play (pitchOutcome = "B") and other outcomes are excluded.</p>
+        <h4>Strikes Above Expected (SAE)</h4>
+        <p>For each called pitch: SAE = called_strike (1 or 0) - probSL. Positive SAE means the catcher earned more strikes than expected.</p>
+        <h4>Framing Runs</h4>
+        <p>Each pitch's SAE is weighted by count-based run values. A gained strike on 3-2 is worth far more than on 0-0. Positive framing runs = runs saved for the defense.</p>
+    </div>
+</div><!-- end season-section -->
+
 </div><!-- end container -->
 
 <script>
-// ── Model weights (loaded from JSON) ──
+// ══════════════════════════════════════════════════════════
+// ═══ SHARED UTILITIES ═══
+// ══════════════════════════════════════════════════════════
+
+// Model weights (loaded from JSON for Game Report)
 let MODEL = null;
-fetch('framing_model_weights.json').then(r => r.json()).then(m => { MODEL = m; });
+fetch('framing_model_weights.json').then(r => r.json()).then(m => { MODEL = m; }).catch(() => {});
 
 // Zone constants (feet)
 const ZONE_LEFT = -0.829, ZONE_RIGHT = 0.829, ZONE_TOP = 3.4, ZONE_BOT = 1.55;
@@ -319,19 +367,38 @@ const COUNT_RV = {
 const TRACKMAN_PT = {Fastball:'Fastball',FourSeamFastBall:'Fastball',Sinker:'Sinker',TwoSeamFastBall:'Sinker',Slider:'Slider',Curveball:'Curveball',ChangeUp:'Changeup',Cutter:'Cutter',Splitter:'Splitter',Sweeper:'Sweeper'};
 const TRUMEDIA_PT = {FA:'Fastball',SI:'Sinker',SL:'Slider',CU:'Curveball',CH:'Changeup',FC:'Cutter',FS:'Splitter',ST:'Sweeper'};
 
-let selectedFiles = [];
-let framingData = null;
-
-function handleFiles(input) {
-    selectedFiles = Array.from(input.files);
-    document.getElementById('fileNames').textContent = selectedFiles.length === 1 ? selectedFiles[0].name : selectedFiles.length + ' files';
-    document.getElementById('analyzeBtn').disabled = false;
+// ── CSV Parsing (handles quoted fields with commas and \r\n) ──
+function parseCSVLine(line) {
+    const result = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+            inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+            result.push(current.trim());
+            current = '';
+        } else {
+            current += ch;
+        }
+    }
+    result.push(current.trim());
+    return result;
 }
 
-const dz = document.getElementById('dropZone');
-dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
-dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+function parseCSV(text) {
+    const lines = text.replace(/\r/g, '').trim().split('\n');
+    const headers = parseCSVLine(lines[0]);
+    return lines.slice(1).filter(l => l.trim()).map(line => {
+        const vals = parseCSVLine(line);
+        const obj = {};
+        headers.forEach((h, i) => { obj[h] = vals[i] || ''; });
+        return obj;
+    });
+}
 
+// ── Model inference helpers ──
 function signedDist(val, lo, hi) {
     if (val >= lo && val <= hi) return -Math.min(val - lo, hi - val);
     return val < lo ? lo - val : val - hi;
@@ -359,7 +426,6 @@ function predict(features) {
 }
 
 function buildFeatures(row) {
-    // Returns array matching MODEL.feature_cols order
     const f = {};
     f.plate_x = row.plate_x;
     f.plate_z = row.plate_z;
@@ -375,53 +441,53 @@ function buildFeatures(row) {
     f.three_ball = row.balls === 3 ? 1 : 0;
     f.pitcher_ahead = (row.strikes > row.balls && row.strikes >= 1) ? 1 : 0;
     f.hitter_ahead = (row.balls > row.strikes && row.balls >= 2) ? 1 : 0;
-
-    // Pitch type dummies
     const ptypes = ['Changeup','Curveball','Cutter','Fastball','Sinker','Slider','Splitter','Sweeper'];
     ptypes.forEach(pt => { f['pt_' + pt] = row.pitch_type === pt ? 1 : 0; });
-
     return MODEL.feature_cols.map(c => f[c] || 0);
 }
 
-function parseCSV(text) {
-    // Handle Windows line endings and split
-    const lines = text.replace(/\r/g, '').trim().split('\n');
-    const headers = parseCSVLine(lines[0]);
-    return lines.slice(1).filter(l => l.trim()).map(line => {
-        const vals = parseCSVLine(line);
-        const obj = {};
-        headers.forEach((h, i) => { obj[h] = vals[i] || ''; });
-        return obj;
-    });
+// ══════════════════════════════════════════════════════════
+// ═══ TAB SWITCHING ═══
+// ══════════════════════════════════════════════════════════
+function switchTab(tab) {
+    document.getElementById('tabGame').classList.toggle('active', tab === 'game');
+    document.getElementById('tabSeason').classList.toggle('active', tab === 'season');
+    document.getElementById('gameSection').classList.toggle('hidden', tab !== 'game');
+    const ss = document.getElementById('seasonSection');
+    ss.classList.toggle('visible', tab === 'season');
+    if (tab === 'season' && seasonLeaderboard.length > 0) {
+        seasonDisplayResults();
+    }
 }
 
-function parseCSVLine(line) {
-    // Properly handle quoted fields containing commas
-    const result = [];
-    let current = '';
-    let inQuotes = false;
-    for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
-        if (ch === '"') {
-            inQuotes = !inQuotes;
-        } else if (ch === ',' && !inQuotes) {
-            result.push(current.trim());
-            current = '';
-        } else {
-            current += ch;
-        }
-    }
-    result.push(current.trim());
-    return result;
+// ══════════════════════════════════════════════════════════
+// ═══ GAME REPORT ═══
+// ══════════════════════════════════════════════════════════
+let selectedFiles = [];
+let framingData = null;
+
+function handleFiles(input) {
+    selectedFiles = Array.from(input.files);
+    document.getElementById('fileNames').textContent = selectedFiles.length === 1 ? selectedFiles[0].name : selectedFiles.length + ' files';
+    document.getElementById('analyzeBtn').disabled = false;
 }
+
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+dz.addEventListener('drop', e => {
+    e.preventDefault(); dz.classList.remove('dragover');
+    if (e.dataTransfer.files.length > 0) {
+        document.getElementById('csvFiles').files = e.dataTransfer.files;
+        handleFiles(document.getElementById('csvFiles'));
+    }
+});
 
 function detectAndStandardize(rows) {
     const isTrackman = rows[0].hasOwnProperty('PlateLocSide') && rows[0].hasOwnProperty('PitchCall');
     const results = [];
-
     rows.forEach(r => {
         let plate_x, plate_z, called, balls, strikes, batter_right, pitch_type, catcher, pitcher, batter;
-
         if (isTrackman) {
             plate_x = parseFloat(r.PlateLocSide);
             plate_z = parseFloat(r.PlateLocHeight);
@@ -453,9 +519,7 @@ function detectAndStandardize(rows) {
             pitcher = r.pitcherAbbrevName || r.pitcher || '';
             batter = r.batterAbbrevName || r.batter || '';
         }
-
         if (isNaN(plate_x) || isNaN(plate_z)) return;
-
         results.push({ plate_x, plate_z, called, balls, strikes, batter_right, pitch_type, catcher, pitcher, batter });
     });
     return results;
@@ -468,7 +532,6 @@ async function analyze() {
     document.getElementById('error').classList.remove('visible');
 
     try {
-        // Parse all files
         let allPitches = [];
         for (const file of selectedFiles) {
             const text = await file.text();
@@ -476,19 +539,18 @@ async function analyze() {
             const pitches = detectAndStandardize(rows);
             allPitches = allPitches.concat(pitches);
         }
-
         if (allPitches.length === 0) throw new Error('No called pitches found');
 
-        // Score each pitch
         allPitches.forEach(p => {
             const features = buildFeatures(p);
             p.prob = predict(features);
             p.sae = p.called - p.prob;
             const countKey = p.balls + '-' + p.strikes;
             p.framing_runs = p.sae * (COUNT_RV[countKey] || -0.05) * -1;
+            p.count = p.balls + '-' + p.strikes;
+            p.called_strike = p.called;
         });
 
-        // Aggregate by catcher
         const catchers = {};
         allPitches.forEach(p => {
             if (!catchers[p.catcher]) catchers[p.catcher] = { catcher: p.catcher, called_pitches: 0, actual_strikes: 0, expected_strikes: 0, total_sae: 0, total_fr: 0 };
@@ -521,40 +583,34 @@ async function analyze() {
 
 function displayResults() {
     const d = framingData;
-    document.getElementById('summaryStats').textContent = `${d.total} called pitches | ${d.csRate}% CS rate`;
+    document.getElementById('summaryStats').textContent = d.total + ' called pitches | ' + d.csRate + '% CS rate';
 
     const tbody = document.getElementById('tableBody');
     tbody.innerHTML = d.leaderboard.map(c => {
         const sc = c.total_sae > 0 ? '#27ae60' : c.total_sae < 0 ? '#e74c3c' : '#aab7c4';
         const fc = c.total_fr > 0 ? '#27ae60' : c.total_fr < 0 ? '#e74c3c' : '#aab7c4';
         const ss = c.total_sae > 0 ? '+' : '', fs = c.total_fr > 0 ? '+' : '';
-        return `<tr>
-            <td style="text-align:left;font-weight:600">${c.catcher}</td>
-            <td>${c.called_pitches}</td><td>${c.actual_strikes}</td><td>${c.expected_strikes}</td>
-            <td style="color:${sc};font-weight:700">${ss}${c.total_sae}</td>
-            <td style="color:${sc}">${ss}${c.sae_per_100}</td>
-            <td style="color:${fc};font-weight:700">${fs}${c.total_fr}</td>
-            <td style="color:${fc}">${fs}${c.fr_per_100}</td>
-        </tr>`;
+        return '<tr>' +
+            '<td style="text-align:left;font-weight:600">' + c.catcher + '</td>' +
+            '<td>' + c.called_pitches + '</td><td>' + c.actual_strikes + '</td><td>' + c.expected_strikes + '</td>' +
+            '<td style="color:' + sc + ';font-weight:700">' + ss + c.total_sae + '</td>' +
+            '<td style="color:' + sc + '">' + ss + c.sae_per_100 + '</td>' +
+            '<td style="color:' + fc + ';font-weight:700">' + fs + c.total_fr + '</td>' +
+            '<td style="color:' + fc + '">' + fs + c.fr_per_100 + '</td></tr>';
     }).join('');
 
     const sel = document.getElementById('catcherSelect');
     sel.innerHTML = '<option value="ALL">All Catchers</option>' +
-        d.leaderboard.map(c => `<option value="${c.catcher}">${c.catcher} (${c.called_pitches})</option>`).join('');
-
-    // Populate borderline catcher select
-    const bsel = document.getElementById('borderlineSelect');
-    bsel.innerHTML = '<option value="ALL">All Catchers</option>' +
-        d.leaderboard.map(c => `<option value="${c.catcher}">${c.catcher} (${c.called_pitches})</option>`).join('');
+        d.leaderboard.map(c => '<option value="' + c.catcher + '">' + c.catcher + ' (' + c.called_pitches + ')</option>').join('');
 
     drawScatter();
     drawBarChart();
-    drawHeatmap();
     drawBorderline();
     drawBorderlineLeaderboard();
     document.getElementById('results').classList.add('visible');
 }
 
+// ── Framing Scatter ──
 function drawScatter() {
     if (!framingData) return;
     const canvas = document.getElementById('scatterCanvas');
@@ -582,25 +638,24 @@ function drawScatter() {
         const cx = toX(p.plate_x), cy = toY(p.plate_z);
         let color;
         if (Math.abs(p.sae) < 0.15) color = 'rgba(100,100,100,0.3)';
-        else if (p.sae > 0) color = `rgba(39,174,96,${Math.min(Math.abs(p.sae)*1.5,0.85)})`;
-        else color = `rgba(231,76,60,${Math.min(Math.abs(p.sae)*1.5,0.85)})`;
+        else if (p.sae > 0) color = 'rgba(39,174,96,' + Math.min(Math.abs(p.sae)*1.5,0.85) + ')';
+        else color = 'rgba(231,76,60,' + Math.min(Math.abs(p.sae)*1.5,0.85) + ')';
         ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI*2); ctx.fillStyle = color; ctx.fill();
 
-        // Tooltip overlay
         const callStr = p.called_strike ? 'Called Strike' : 'Called Ball';
         const saeSign = p.sae > 0 ? '+' : '';
         const tooltip = [
-            `${p.pitcher} to ${p.batter}`,
-            `Catcher: ${p.catcher}`,
-            `Count: ${p.count}`,
-            `Pitch: ${p.pitch_type}`,
-            `${callStr} (P(strike): ${(p.prob * 100).toFixed(1)}%)`,
-            `SAE: ${saeSign}${p.sae.toFixed(3)}`,
+            p.pitcher + ' to ' + p.batter,
+            'Catcher: ' + p.catcher,
+            'Count: ' + p.count,
+            'Pitch: ' + p.pitch_type,
+            callStr + ' (P(strike): ' + (p.prob * 100).toFixed(1) + '%)',
+            'SAE: ' + saeSign + p.sae.toFixed(3),
         ].filter(Boolean).join('\n');
 
         const dot = document.createElement('div');
         dot.title = tooltip;
-        dot.style.cssText = `position:absolute;left:${toPctX(p.plate_x)}%;top:${toPctY(p.plate_z)}%;width:10px;height:10px;margin-left:-5px;margin-top:-5px;border-radius:50%;cursor:pointer;pointer-events:auto;background:transparent;`;
+        dot.style.cssText = 'position:absolute;left:' + toPctX(p.plate_x) + '%;top:' + toPctY(p.plate_z) + '%;width:10px;height:10px;margin-left:-5px;margin-top:-5px;border-radius:50%;cursor:pointer;pointer-events:auto;background:transparent;';
         dotsDiv.appendChild(dot);
     });
 
@@ -613,154 +668,94 @@ function drawScatter() {
     ctx.fillText('Horizontal Location (ft)', W/2, H - 5);
 }
 
-// ── Catcher Comparison Bar Chart ──
+// ── Catcher Comparison Bar Chart (2x resolution, wide margin, proper spacing) ──
 function drawBarChart() {
     if (!framingData) return;
     const canvas = document.getElementById('barCanvas');
     const ctx = canvas.getContext('2d');
-    const lb = [...framingData.leaderboard].sort((a, b) => b.total_fr - a.total_fr);
+    const lb = [...framingData.leaderboard].sort((a, b) => b.fr_per_100 - a.fr_per_100);
 
-    const rowH = 32, topM = 30, botM = 30, leftM = 120, rightM = 60;
-    const needed = topM + lb.length * rowH + botM;
-    canvas.height = Math.max(needed, 200);
+    const sc = 2;
+    const barH = 28 * sc, gap = 6 * sc;
+    const mT = 30 * sc, mB = 20 * sc, mL = 150 * sc, mR = 30 * sc;
+    const neededH = mT + lb.length * (barH + gap) + mB;
+    canvas.width = 1400;
+    canvas.height = Math.max(neededH, 200);
+    canvas.style.height = (canvas.height / sc) + 'px';
+
     const W = canvas.width, H = canvas.height;
     ctx.clearRect(0, 0, W, H);
 
-    const maxVal = Math.max(
-        ...lb.map(c => Math.abs(c.total_sae)),
-        ...lb.map(c => Math.abs(c.total_fr)),
-        1
-    );
-    const barArea = W - leftM - rightM;
-    const scale = barArea / 2 / maxVal;
-    const zeroX = leftM + barArea / 2;
+    const plotW = W - mL - mR;
+    const halfW = plotW / 2 - 30 * sc;
+    const leftC = mL + halfW / 2;
+    const rightC = mL + plotW / 2 + 30 * sc + halfW / 2;
 
-    // Zero line
-    ctx.strokeStyle = '#5a2030'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(zeroX, topM); ctx.lineTo(zeroX, topM + lb.length * rowH); ctx.stroke();
+    const maxSAE = Math.max(...lb.map(c => Math.abs(c.sae_per_100)), 1);
+    const maxFR = Math.max(...lb.map(c => Math.abs(c.fr_per_100)), 0.1);
+
+    // Headers
+    ctx.fillStyle = '#B29D6C'; ctx.font = 'bold ' + (14*sc) + 'px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('SAE per 100 Pitches', leftC, mT - 10*sc);
+    ctx.fillText('Framing Runs per 100', rightC, mT - 10*sc);
 
     lb.forEach((c, i) => {
-        const y = topM + i * rowH;
-        const barH = 10;
+        const y = mT + i * (barH + gap);
 
-        // SAE bar
-        const saeW = c.total_sae * scale;
-        ctx.fillStyle = c.total_sae >= 0 ? '#27ae60' : '#e74c3c';
-        ctx.globalAlpha = 0.7;
-        ctx.fillRect(zeroX, y + 4, saeW, barH);
+        // Alternating row bg
+        if (i % 2 === 0) {
+            ctx.fillStyle = 'rgba(255,255,255,0.02)';
+            ctx.fillRect(0, y - gap/2, W, barH + gap);
+        }
 
-        // Framing Runs bar
-        const frW = c.total_fr * scale;
-        ctx.fillStyle = c.total_fr >= 0 ? '#27ae60' : '#e74c3c';
-        ctx.globalAlpha = 1;
-        ctx.fillRect(zeroX, y + 4 + barH + 2, frW, barH);
+        // Catcher name
+        ctx.fillStyle = '#e0e0e0'; ctx.font = (13*sc) + 'px sans-serif'; ctx.textAlign = 'right';
+        const nameLabel = c.catcher.length > 20 ? c.catcher.slice(0, 20) + '...' : c.catcher;
+        ctx.fillText(nameLabel + ' (' + c.called_pitches + ')', mL - 10*sc, y + barH/2 + 5*sc);
 
-        // Label
-        ctx.fillStyle = '#e0e0e0'; ctx.font = '11px sans-serif'; ctx.textAlign = 'right'; ctx.globalAlpha = 1;
-        ctx.fillText(c.catcher, leftM - 8, y + rowH / 2 + 4);
+        // SAE/100 bar
+        const saeW = (c.sae_per_100 / maxSAE) * (halfW / 2);
+        ctx.fillStyle = c.sae_per_100 >= 0 ? '#27ae60' : '#e74c3c';
+        if (c.sae_per_100 >= 0) ctx.fillRect(leftC, y, saeW, barH);
+        else ctx.fillRect(leftC + saeW, y, -saeW, barH);
 
-        // Value labels
-        ctx.font = '9px sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#B29D6C';
-        const saeLabel = (c.total_sae > 0 ? '+' : '') + c.total_sae.toFixed(1);
-        ctx.fillText(saeLabel, zeroX + saeW + (saeW >= 0 ? 4 : -ctx.measureText(saeLabel).width - 4), y + 4 + barH - 1);
-        const frLabel = (c.total_fr > 0 ? '+' : '') + c.total_fr.toFixed(2);
-        ctx.fillStyle = '#e0e0e0';
-        ctx.fillText(frLabel, zeroX + frW + (frW >= 0 ? 4 : -ctx.measureText(frLabel).width - 4), y + 4 + barH + 2 + barH - 1);
+        // SAE label: negative goes to RIGHT of center line
+        ctx.fillStyle = '#e0e0e0'; ctx.font = 'bold ' + (11*sc) + 'px sans-serif';
+        const saeLabel = (c.sae_per_100 > 0 ? '+' : '') + c.sae_per_100;
+        if (c.sae_per_100 >= 0) {
+            ctx.textAlign = 'left';
+            ctx.fillText(saeLabel, leftC + saeW + 6*sc, y + barH/2 + 4*sc);
+        } else {
+            ctx.textAlign = 'left';
+            ctx.fillText(saeLabel, leftC + 6*sc, y + barH/2 + 4*sc);
+        }
+
+        // FR/100 bar
+        const frW = (c.fr_per_100 / maxFR) * (halfW / 2);
+        ctx.fillStyle = c.fr_per_100 >= 0 ? '#27ae60' : '#e74c3c';
+        if (c.fr_per_100 >= 0) ctx.fillRect(rightC, y, frW, barH);
+        else ctx.fillRect(rightC + frW, y, -frW, barH);
+
+        const frLabel = (c.fr_per_100 > 0 ? '+' : '') + c.fr_per_100;
+        ctx.fillStyle = '#e0e0e0'; ctx.font = 'bold ' + (11*sc) + 'px sans-serif';
+        if (c.fr_per_100 >= 0) {
+            ctx.textAlign = 'left';
+            ctx.fillText(frLabel, rightC + frW + 6*sc, y + barH/2 + 4*sc);
+        } else {
+            ctx.textAlign = 'left';
+            ctx.fillText(frLabel, rightC + 6*sc, y + barH/2 + 4*sc);
+        }
     });
 
-    // Legend markers at top
-    ctx.globalAlpha = 0.7; ctx.fillStyle = '#B29D6C';
-    ctx.fillRect(leftM, 8, 10, 10);
-    ctx.globalAlpha = 1; ctx.fillStyle = '#888'; ctx.font = '10px sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText('SAE', leftM + 14, 17);
-    ctx.globalAlpha = 1; ctx.fillStyle = '#e0e0e0';
-    ctx.fillRect(leftM + 50, 8, 10, 10);
-    ctx.fillStyle = '#888';
-    ctx.fillText('Frm Runs', leftM + 64, 17);
+    // Center lines
+    ctx.strokeStyle = '#666'; ctx.lineWidth = sc;
+    ctx.beginPath();
+    ctx.moveTo(leftC, mT); ctx.lineTo(leftC, mT + lb.length * (barH + gap));
+    ctx.moveTo(rightC, mT); ctx.lineTo(rightC, mT + lb.length * (barH + gap));
+    ctx.stroke();
 }
 
-// ── Strike Probability Heatmap ──
-function drawHeatmap() {
-    if (!MODEL) return;
-    const canvas = document.getElementById('heatmapCanvas');
-    const ctx = canvas.getContext('2d');
-    const W = canvas.width, H = canvas.height;
-    ctx.clearRect(0, 0, W, H);
-
-    const m = 40, pW = W - 2 * m, pH = H - 2 * m;
-    const toX = x => m + pW * ((x + 2.5) / 5);
-    const toY = z => m + pH * (1 - z / 5);
-
-    // Grid resolution
-    const xSteps = 80, zSteps = 80;
-    const xMin = -2.5, xMax = 2.5, zMin = 0, zMax = 5;
-    const cellW = pW / xSteps, cellH = pH / zSteps;
-
-    for (let xi = 0; xi < xSteps; xi++) {
-        for (let zi = 0; zi < zSteps; zi++) {
-            const px = xMin + (xi + 0.5) * (xMax - xMin) / xSteps;
-            const pz = zMax - (zi + 0.5) * (zMax - zMin) / zSteps;
-
-            // Build features for 1-1 count, RHH, Fastball
-            const row = { plate_x: px, plate_z: pz, balls: 1, strikes: 1, batter_right: 1, pitch_type: 'Fastball' };
-            const features = buildFeatures(row);
-            const prob = predict(features);
-
-            // Blue (ball) -> white -> red (strike)
-            let r, g, b;
-            if (prob < 0.5) {
-                const t = prob / 0.5;
-                r = Math.round(52 + (255 - 52) * t);
-                g = Math.round(152 + (255 - 152) * t);
-                b = Math.round(219 + (255 - 219) * t);
-            } else {
-                const t = (prob - 0.5) / 0.5;
-                r = Math.round(255 - (255 - 231) * t);
-                g = Math.round(255 - (255 - 76) * t);
-                b = Math.round(255 - (255 - 60) * t);
-            }
-            ctx.fillStyle = `rgba(${r},${g},${b},0.85)`;
-            ctx.fillRect(m + xi * cellW, m + zi * cellH, cellW + 0.5, cellH + 0.5);
-        }
-    }
-
-    // Zone rectangle
-    ctx.strokeStyle = '#B29D6C'; ctx.lineWidth = 2.5;
-    ctx.strokeRect(toX(ZONE_LEFT), toY(ZONE_TOP), toX(ZONE_RIGHT) - toX(ZONE_LEFT), toY(ZONE_BOT) - toY(ZONE_TOP));
-
-    // Axis labels
-    ctx.fillStyle = '#666'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
-    for (let x = -2; x <= 2; x++) ctx.fillText(x, toX(x), H - m + 15);
-    ctx.textAlign = 'right';
-    for (let z = 1; z <= 4; z++) ctx.fillText(z, m - 5, toY(z) + 4);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#888'; ctx.font = '11px sans-serif';
-    ctx.fillText('Horizontal Location (ft)', W / 2, H - 5);
-
-    // Draw color legend bar
-    const legCanvas = document.getElementById('heatmapLegend');
-    const legCtx = legCanvas.getContext('2d');
-    const lW = legCanvas.width, lH = legCanvas.height;
-    for (let i = 0; i < lW; i++) {
-        const p = i / lW;
-        let lr, lg, lb;
-        if (p < 0.5) {
-            const t = p / 0.5;
-            lr = Math.round(52 + (255 - 52) * t);
-            lg = Math.round(152 + (255 - 152) * t);
-            lb = Math.round(219 + (255 - 219) * t);
-        } else {
-            const t = (p - 0.5) / 0.5;
-            lr = Math.round(255 - (255 - 231) * t);
-            lg = Math.round(255 - (255 - 76) * t);
-            lb = Math.round(255 - (255 - 60) * t);
-        }
-        legCtx.fillStyle = `rgb(${lr},${lg},${lb})`;
-        legCtx.fillRect(i, 0, 1, lH);
-    }
-}
-
-// ── Borderline Zone Scatter ──
+// ── Borderline Shadow Zone Scatter (zoomed into zone area with 0.8ft padding) ──
 function drawBorderline() {
     if (!framingData) return;
     const canvas = document.getElementById('borderlineCanvas');
@@ -768,59 +763,73 @@ function drawBorderline() {
     const W = canvas.width, H = canvas.height;
     ctx.clearRect(0, 0, W, H);
 
-    const sel = document.getElementById('borderlineSelect').value;
-    const pitches = sel === 'ALL' ? framingData.pitches : framingData.pitches.filter(p => p.catcher === sel);
+    const pitches = framingData.pitches;
+    const pad = 0.8;
+    const xMin = ZONE_LEFT - pad, xMax = ZONE_RIGHT + pad;
+    const zMin = ZONE_BOT - pad, zMax = ZONE_TOP + pad;
 
-    const m = 40, pW = W - 2 * m, pH = H - 2 * m;
-    const toX = x => m + pW * ((x + 2.5) / 5);
-    const toY = z => m + pH * (1 - z / 5);
+    const margin = 60;
+    const plotW = W - 2 * margin, plotH = H - 2 * margin;
+    function toX(x) { return margin + plotW * ((x - xMin) / (xMax - xMin)); }
+    function toY(z) { return margin + plotH * (1 - (z - zMin) / (zMax - zMin)); }
+
+    // Non-borderline in gray
+    pitches.forEach(p => {
+        if (p.prob >= 0.20 && p.prob <= 0.80) return;
+        const cx = toX(p.plate_x), cy = toY(p.plate_z);
+        if (cx < margin || cx > W-margin || cy < margin || cy > H-margin) return;
+        ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(80,80,80,0.25)'; ctx.fill();
+    });
+
+    // Borderline colored by outcome (bigger dots)
+    const border = pitches.filter(p => p.prob >= 0.20 && p.prob <= 0.80);
+    border.forEach(p => {
+        const cx = toX(p.plate_x), cy = toY(p.plate_z);
+        ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+        ctx.fillStyle = p.called ? 'rgba(231,76,60,0.75)' : 'rgba(52,152,219,0.75)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1; ctx.stroke();
+    });
 
     // Zone rectangle
-    ctx.strokeStyle = '#B29D6C'; ctx.lineWidth = 2;
+    ctx.strokeStyle = '#B29D6C'; ctx.lineWidth = 3;
     ctx.strokeRect(toX(ZONE_LEFT), toY(ZONE_TOP), toX(ZONE_RIGHT) - toX(ZONE_LEFT), toY(ZONE_BOT) - toY(ZONE_TOP));
 
-    // Draw non-borderline first (faint gray)
-    const nonBorder = pitches.filter(p => p.prob < 0.2 || p.prob > 0.8);
-    const border = pitches.filter(p => p.prob >= 0.2 && p.prob <= 0.8);
-
-    nonBorder.forEach(p => {
-        ctx.beginPath();
-        ctx.arc(toX(p.plate_x), toY(p.plate_z), 3, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(100,100,100,0.2)';
-        ctx.fill();
-    });
-
-    // Borderline pitches: red = called strike, blue = called ball
-    border.forEach(p => {
-        ctx.beginPath();
-        ctx.arc(toX(p.plate_x), toY(p.plate_z), 4.5, 0, Math.PI * 2);
-        ctx.fillStyle = p.called ? 'rgba(231,76,60,0.8)' : 'rgba(52,152,219,0.8)';
-        ctx.fill();
-    });
-
-    // Axis labels
-    ctx.fillStyle = '#666'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
-    for (let x = -2; x <= 2; x++) ctx.fillText(x, toX(x), H - m + 15);
+    // Axis tick marks and labels
+    ctx.fillStyle = '#aaa'; ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
+    for (let x = Math.ceil(xMin * 5) / 5; x <= xMax; x += 0.5) {
+        const px = toX(x);
+        ctx.fillText(x.toFixed(1), px, H - margin + 20);
+        ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(px, margin); ctx.lineTo(px, H-margin); ctx.stroke();
+    }
     ctx.textAlign = 'right';
-    for (let z = 1; z <= 4; z++) ctx.fillText(z, m - 5, toY(z) + 4);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#888'; ctx.font = '11px sans-serif';
-    ctx.fillText('Horizontal Location (ft)', W / 2, H - 5);
+    for (let z = Math.ceil(zMin * 5) / 5; z <= zMax; z += 0.5) {
+        const py = toY(z);
+        ctx.fillText(z.toFixed(1), margin - 8, py + 5);
+        ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(margin, py); ctx.lineTo(W-margin, py); ctx.stroke();
+    }
 
-    // Stats text
+    // Axis titles
+    ctx.fillStyle = '#888'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Horizontal Location (ft)', W/2, H - 10);
+    ctx.save(); ctx.translate(16, H/2); ctx.rotate(-Math.PI/2);
+    ctx.fillText('Vertical Location (ft)', 0, 0); ctx.restore();
+
+    // Stats
     const borderStrikes = border.filter(p => p.called).length;
-    const borderPct = border.length > 0 ? (border.length / pitches.length * 100).toFixed(1) : 0;
+    const borderPct = pitches.length > 0 ? (border.length / pitches.length * 100).toFixed(1) : 0;
     const borderStrPct = border.length > 0 ? (borderStrikes / border.length * 100).toFixed(1) : 0;
     document.getElementById('borderlineStats').textContent =
-        `${border.length} borderline pitches (${borderPct}% of total) | ${borderStrPct}% called strikes on borderline`;
+        border.length + ' borderline pitches (' + borderPct + '% of total) | ' + borderStrPct + '% called strikes on borderline';
 }
 
 // ── Borderline Leaderboard Table ──
 function drawBorderlineLeaderboard() {
     if (!framingData) return;
     const pitches = framingData.pitches;
-
-    // Aggregate borderline stats per catcher
     const catchers = {};
     pitches.forEach(p => {
         const isBorder = p.prob >= 0.2 && p.prob <= 0.8;
@@ -834,10 +843,7 @@ function drawBorderlineLeaderboard() {
         }
     });
 
-    const rows = Object.values(catchers)
-        .filter(c => c.border >= 10)
-        .sort((a, b) => b.borderFR - a.borderFR);
-
+    const rows = Object.values(catchers).filter(c => c.border >= 10).sort((a, b) => b.borderFR - a.borderFR);
     const tbody = document.getElementById('borderlineTableBody');
     tbody.innerHTML = rows.map(c => {
         const strPct = (c.borderStr / c.border * 100).toFixed(1);
@@ -846,35 +852,19 @@ function drawBorderlineLeaderboard() {
         const sc = sae > 0 ? '#27ae60' : sae < 0 ? '#e74c3c' : '#aab7c4';
         const fc = fr > 0 ? '#27ae60' : fr < 0 ? '#e74c3c' : '#aab7c4';
         const ss = sae > 0 ? '+' : '', fs = fr > 0 ? '+' : '';
-        return `<tr>
-            <td style="text-align:left;font-weight:600">${c.catcher}</td>
-            <td>${c.border}</td>
-            <td>${strPct}%</td>
-            <td style="color:${sc};font-weight:700">${ss}${sae}</td>
-            <td style="color:${fc};font-weight:700">${fs}${fr}</td>
-        </tr>`;
+        return '<tr>' +
+            '<td style="text-align:left;font-weight:600">' + c.catcher + '</td>' +
+            '<td>' + c.border + '</td>' +
+            '<td>' + strPct + '%</td>' +
+            '<td style="color:' + sc + ';font-weight:700">' + ss + sae + '</td>' +
+            '<td style="color:' + fc + ';font-weight:700">' + fs + fr + '</td></tr>';
     }).join('');
 }
 
-// ════════════════════════════════════════════════════════
-// ═══ TAB SWITCHING ═══
-// ════════════════════════════════════════════════════════
-function switchTab(tab) {
-    document.getElementById('tabGame').classList.toggle('active', tab === 'game');
-    document.getElementById('tabSeason').classList.toggle('active', tab === 'season');
-    document.getElementById('gameSection').classList.toggle('hidden', tab !== 'game');
-    const ss = document.getElementById('seasonSection');
-    ss.classList.toggle('visible', tab === 'season');
-    // Auto-display stored season data when switching to season tab
-    if (tab === 'season' && seasonLeaderboard.length > 0 && document.getElementById('seasonResults').style.display === 'none') {
-        seasonDisplayResults();
-    }
-}
-
-// ════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════════
 // ═══ SEASON ANALYSIS ═══
-// ════════════════════════════════════════════════════════
-let seasonPitches = [];   // all processed pitches for season mode
+// ══════════════════════════════════════════════════════════
+let seasonPitches = [];
 let seasonLeaderboard = [];
 let seasonPendingFiles = [];
 
@@ -899,25 +889,38 @@ function handleSeasonFiles(input) {
 }
 
 const sdz = document.getElementById('seasonDropZone');
-sdz.addEventListener('dragover', e => { e.preventDefault(); });
-sdz.addEventListener('dragleave', () => {});
+sdz.addEventListener('dragover', e => { e.preventDefault(); sdz.classList.add('dragover'); });
+sdz.addEventListener('dragleave', () => sdz.classList.remove('dragover'));
+sdz.addEventListener('drop', e => {
+    e.preventDefault(); sdz.classList.remove('dragover');
+    if (e.dataTransfer.files.length > 0) {
+        document.getElementById('seasonCsvFiles').files = e.dataTransfer.files;
+        handleSeasonFiles(document.getElementById('seasonCsvFiles'));
+    }
+});
 
-// ── Scoring logic ──
+// ── Season scoring logic (uses probSL directly, NO model needed) ──
 function seasonScorePitches(csvRows) {
     const results = [];
     csvRows.forEach(r => {
         const outcome = (r.pitchOutcome || '').trim();
+        // ONLY SL (called strike) or Ball (called ball) — NOT 'B' (batted ball in play)
         if (outcome !== 'SL' && outcome !== 'Ball') return;
         const probSL = parseFloat(r.probSL);
         if (isNaN(probSL)) return;
         const catcher = (r.catcherAbbrevName || '').trim();
         if (!catcher) return;
+        const pitcher = (r.pitcherAbbrevName || '').trim();
+        const batter = (r.batterAbbrevName || '').trim();
+        const pitchType = (r.pitchType || '').trim();
         const count = (r.count || '0-0').trim();
+        const x = parseFloat(r.x);
+        const y = parseFloat(r.y);
         const called_strike = outcome === 'SL' ? 1 : 0;
         const sae = called_strike - probSL;
         const rv = COUNT_RV[count] || -0.05;
         const framing_runs = sae * rv * -1;
-        results.push({ catcher, count, called_strike, probSL, sae, framing_runs });
+        results.push({ catcher, pitcher, batter, pitchType, count, called_strike, probSL, sae, framing_runs, x: isNaN(x) ? 0 : x, y: isNaN(y) ? 0 : y });
     });
     return results;
 }
@@ -925,15 +928,18 @@ function seasonScorePitches(csvRows) {
 function seasonBuildLeaderboard(pitches) {
     const catchers = {};
     pitches.forEach(p => {
-        if (!catchers[p.catcher]) catchers[p.catcher] = { catcher: p.catcher, called: 0, total_sae: 0, total_fr: 0, pitches: [] };
+        if (!catchers[p.catcher]) catchers[p.catcher] = { catcher: p.catcher, called: 0, actual_strikes: 0, expected_strikes: 0, total_sae: 0, total_fr: 0, pitches: [] };
         const c = catchers[p.catcher];
         c.called++;
+        c.actual_strikes += p.called_strike;
+        c.expected_strikes += p.probSL;
         c.total_sae += p.sae;
         c.total_fr += p.framing_runs;
         c.pitches.push(p);
     });
     return Object.values(catchers).map(c => ({
         ...c,
+        expected_strikes: Math.round(c.expected_strikes * 10) / 10,
         sae_per_100: c.called > 0 ? Math.round(c.total_sae / c.called * 10000) / 100 : 0,
         fr_per_100: c.called > 0 ? Math.round(c.total_fr / c.called * 10000) / 100 : 0,
         total_sae: Math.round(c.total_sae * 10) / 10,
@@ -943,14 +949,12 @@ function seasonBuildLeaderboard(pitches) {
 
 // ── Main analyze ──
 async function seasonAnalyze() {
-    document.getElementById('seasonResults').style.display = 'none';
     document.getElementById('seasonLoading').classList.add('visible');
     document.getElementById('seasonError').classList.remove('visible');
 
     try {
         let allRawRows = seasonLoadFromStorage() || [];
 
-        // Parse new files
         for (const file of seasonPendingFiles) {
             const text = await file.text();
             const rows = parseCSV(text);
@@ -960,13 +964,23 @@ async function seasonAnalyze() {
 
         if (allRawRows.length === 0) throw new Error('No data found. Upload TruMedia CSVs.');
 
-        seasonSaveToStorage(allRawRows);
-        seasonPitches = seasonScorePitches(allRawRows);
+        // Deduplicate: use a hash of key fields
+        const seen = new Set();
+        const deduped = [];
+        allRawRows.forEach(r => {
+            const key = (r.catcherAbbrevName||'') + '|' + (r.pitcherAbbrevName||'') + '|' + (r.batterAbbrevName||'') + '|' + (r.pitchOutcome||'') + '|' + (r.count||'') + '|' + (r.x||'') + '|' + (r.y||'') + '|' + (r.probSL||'') + '|' + (r.pitchType||'');
+            if (!seen.has(key)) { seen.add(key); deduped.push(r); }
+        });
+
+        seasonSaveToStorage(deduped);
+        seasonPitches = seasonScorePitches(deduped);
 
         if (seasonPitches.length === 0) throw new Error('No called pitches (SL or Ball) found in uploaded data.');
 
         seasonLeaderboard = seasonBuildLeaderboard(seasonPitches);
         seasonDisplayResults();
+        document.getElementById('seasonFileNames').textContent = '';
+        document.getElementById('seasonCsvFiles').value = '';
     } catch (e) {
         document.getElementById('seasonError').textContent = e.message;
         document.getElementById('seasonError').classList.add('visible');
@@ -976,48 +990,176 @@ async function seasonAnalyze() {
 }
 
 function seasonDisplayResults() {
-    document.getElementById('seasonResults').style.display = 'block';
-    document.getElementById('seasonLeaderboardView').style.display = 'block';
-    document.getElementById('seasonDetailView').style.display = 'none';
-
     const total = seasonPitches.length;
+    if (total === 0) {
+        document.getElementById('seasonTableWrap').style.display = 'none';
+        document.getElementById('seasonBarsWrap').style.display = 'none';
+        document.getElementById('seasonStripWrap').style.display = 'none';
+        document.getElementById('seasonDashGrid').innerHTML = '';
+        document.getElementById('seasonDashEmpty').style.display = 'block';
+        document.getElementById('seasonDashCount').textContent = '';
+        document.getElementById('seasonMethodology').style.display = 'none';
+        return;
+    }
+
+    document.getElementById('seasonDashEmpty').style.display = 'none';
+    document.getElementById('seasonMethodology').style.display = 'block';
     const cs = seasonPitches.filter(p => p.called_strike).length;
-    document.getElementById('seasonSummary').textContent = total + ' called pitches | ' + (cs / total * 100).toFixed(1) + '% CS rate';
+    document.getElementById('seasonDashCount').textContent = total.toLocaleString() + ' pitches | ' + seasonLeaderboard.length + ' catchers | ' + (cs / total * 100).toFixed(1) + '% CS rate';
 
     // Leaderboard table
+    const tableWrap = document.getElementById('seasonTableWrap');
+    tableWrap.style.display = 'block';
     const tbody = document.getElementById('seasonTableBody');
-    tbody.innerHTML = seasonLeaderboard.map(c => {
+    tbody.innerHTML = seasonLeaderboard.map((c, i) => {
         const sc = c.total_sae > 0 ? '#27ae60' : c.total_sae < 0 ? '#e74c3c' : '#aab7c4';
         const fc = c.total_fr > 0 ? '#27ae60' : c.total_fr < 0 ? '#e74c3c' : '#aab7c4';
         const ss = c.sae_per_100 > 0 ? '+' : '', fs = c.fr_per_100 > 0 ? '+' : '';
         const tss = c.total_sae > 0 ? '+' : '', tfs = c.total_fr > 0 ? '+' : '';
-        return '<tr style="cursor:pointer" onclick="seasonShowDetail(\'' + c.catcher.replace(/'/g, "\\'") + '\')">' +
+        return '<tr style="cursor:pointer" onclick="openSeasonDetail(\'' + c.catcher.replace(/'/g, "\\'") + '\')">' +
+            '<td style="text-align:left;color:#888">' + (i+1) + '</td>' +
             '<td style="text-align:left;font-weight:600">' + c.catcher + '</td>' +
-            '<td>' + c.called + '</td>' +
-            '<td style="color:' + sc + '">' + ss + c.sae_per_100 + '</td>' +
+            '<td>' + c.called.toLocaleString() + '</td>' +
+            '<td style="color:' + sc + ';font-weight:700">' + ss + c.sae_per_100 + '</td>' +
             '<td style="color:' + fc + ';font-weight:700">' + fs + c.fr_per_100 + '</td>' +
             '<td style="color:' + sc + '">' + tss + c.total_sae + '</td>' +
             '<td style="color:' + fc + '">' + tfs + c.total_fr + '</td>' +
-            '</tr>';
+            '<td><span style="color:#B29D6C;font-size:0.8rem">View &rarr;</span></td></tr>';
     }).join('');
 
-    // Strip chart
-    seasonDrawStrip();
+    // Leaderboard bar chart
+    drawSeasonLeaderboardBars(seasonLeaderboard);
+
+    // Overview strip (HTML ranked strip with horizontal bars)
+    drawSeasonOverviewStrip(seasonLeaderboard);
+
+    // Catcher cards
+    const grid = document.getElementById('seasonDashGrid');
+    grid.innerHTML = seasonLeaderboard.map((c, i) => {
+        const frColor = c.fr_per_100 > 0 ? '#27ae60' : c.fr_per_100 < 0 ? '#e74c3c' : '#aab7c4';
+        const fs = c.fr_per_100 > 0 ? '+' : '';
+        return '<div class="catcher-card" onclick="openSeasonDetail(\'' + c.catcher.replace(/'/g, "\\'") + '\')">' +
+            '<div>' +
+                '<span style="color:#888;font-size:0.8rem">' + (i+1) + '.</span>' +
+                '<span style="font-weight:600;color:#e0e0e0;font-size:0.9rem;margin-left:4px">' + c.catcher + '</span>' +
+                '<span style="color:#666;font-size:0.75rem;margin-left:6px">' + c.called.toLocaleString() + '</span>' +
+            '</div>' +
+            '<div style="color:' + frColor + ';font-weight:700;font-size:1rem">' + fs + c.fr_per_100 + '</div>' +
+        '</div>';
+    }).join('');
+
+    // Hide detail view, show dashboard
+    document.getElementById('seasonDetailView').style.display = 'none';
+    document.getElementById('seasonDashboard').style.display = 'block';
 }
 
-function seasonDrawStrip() {
-    const wrap = document.getElementById('seasonStripChart');
-    if (seasonLeaderboard.length === 0) { wrap.innerHTML = '<p style="color:#888;text-align:center">No data</p>'; return; }
-    const maxAbs = Math.max(...seasonLeaderboard.map(c => Math.abs(c.fr_per_100)), 0.1);
-    wrap.innerHTML = seasonLeaderboard.map(c => {
-        const pct = Math.abs(c.fr_per_100) / maxAbs * 50;
+// ── Season Leaderboard Bar Chart (2x resolution, 300px margin, proper labeling) ──
+function drawSeasonLeaderboardBars(sorted) {
+    const wrap = document.getElementById('seasonBarsWrap');
+    if (sorted.length < 2) { wrap.style.display = 'none'; return; }
+    wrap.style.display = 'block';
+
+    const canvas = document.getElementById('seasonBarsCanvas');
+    const sc = 2;
+    const barH = 44 * sc, gap = 12 * sc;
+    const mT = 45*sc, mB = 20*sc, mL = 300*sc, mR = 60*sc;
+    const neededH = mT + sorted.length * (barH + gap) + mB;
+    canvas.width = 1600; canvas.height = neededH;
+    canvas.style.height = (neededH / sc) + 'px';
+
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    const plotW = W - mL - mR;
+    const halfW = plotW / 2 - 40*sc;
+    const leftC = mL + halfW / 2;
+    const rightC = mL + plotW/2 + 40*sc + halfW / 2;
+
+    const maxSAE = Math.max(...sorted.map(c => Math.abs(c.sae_per_100)), 0.5);
+    const maxFR = Math.max(...sorted.map(c => Math.abs(c.fr_per_100)), 0.1);
+
+    // Headers
+    ctx.fillStyle = '#B29D6C'; ctx.font = 'bold ' + (15*sc) + 'px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('SAE / 100 Pitches', leftC, mT - 14*sc);
+    ctx.fillText('Framing Runs / 100', rightC, mT - 14*sc);
+
+    sorted.forEach((c, i) => {
+        const y = mT + i * (barH + gap);
+
+        // Alternating row background
+        if (i % 2 === 0) {
+            ctx.fillStyle = 'rgba(255,255,255,0.02)';
+            ctx.fillRect(0, y - gap/2, W, barH + gap);
+        }
+
+        // Rank + name + pitches (wide left margin)
+        ctx.fillStyle = '#e0e0e0'; ctx.font = (14*sc) + 'px sans-serif'; ctx.textAlign = 'right';
+        const label = c.catcher.length > 20 ? c.catcher.slice(0,20)+'...' : c.catcher;
+        ctx.fillText((i+1) + '. ' + label, mL - 20*sc, y + barH/2 - 2*sc);
+        ctx.fillStyle = '#777'; ctx.font = (10*sc) + 'px sans-serif';
+        ctx.fillText(c.called.toLocaleString() + ' pitches', mL - 20*sc, y + barH/2 + 16*sc);
+
+        // SAE bar
+        const saeW = (c.sae_per_100 / maxSAE) * (halfW/2);
+        ctx.fillStyle = c.sae_per_100 >= 0 ? '#27ae60' : '#e74c3c';
+        if (c.sae_per_100 >= 0) ctx.fillRect(leftC, y+3*sc, saeW, barH-6*sc);
+        else ctx.fillRect(leftC + saeW, y+3*sc, -saeW, barH-6*sc);
+
+        // SAE label: negative values labeled to the RIGHT of center line
+        ctx.fillStyle = '#e0e0e0'; ctx.font = 'bold ' + (12*sc) + 'px sans-serif';
+        const saeLabel = (c.sae_per_100>0?'+':'') + c.sae_per_100;
+        if (c.sae_per_100 >= 0) {
+            ctx.textAlign = 'left';
+            ctx.fillText(saeLabel, leftC + saeW + 8*sc, y + barH/2 + 5*sc);
+        } else {
+            ctx.textAlign = 'left';
+            ctx.fillText(saeLabel, leftC + 8*sc, y + barH/2 + 5*sc);
+        }
+
+        // FR bar
+        const frW = (c.fr_per_100 / maxFR) * (halfW/2);
+        ctx.fillStyle = c.fr_per_100 >= 0 ? '#27ae60' : '#e74c3c';
+        if (c.fr_per_100 >= 0) ctx.fillRect(rightC, y+3*sc, frW, barH-6*sc);
+        else ctx.fillRect(rightC + frW, y+3*sc, -frW, barH-6*sc);
+
+        const frLabel = (c.fr_per_100>0?'+':'') + c.fr_per_100;
+        ctx.fillStyle = '#e0e0e0'; ctx.font = 'bold ' + (12*sc) + 'px sans-serif';
+        if (c.fr_per_100 >= 0) {
+            ctx.textAlign = 'left';
+            ctx.fillText(frLabel, rightC + frW + 8*sc, y + barH/2 + 5*sc);
+        } else {
+            ctx.textAlign = 'left';
+            ctx.fillText(frLabel, rightC + 8*sc, y + barH/2 + 5*sc);
+        }
+    });
+
+    // Center lines
+    ctx.strokeStyle = '#666'; ctx.lineWidth = sc;
+    ctx.beginPath();
+    ctx.moveTo(leftC, mT); ctx.lineTo(leftC, mT + sorted.length*(barH+gap));
+    ctx.moveTo(rightC, mT); ctx.lineTo(rightC, mT + sorted.length*(barH+gap));
+    ctx.stroke();
+}
+
+// ── Season Overview Strip (HTML ranked rows with horizontal bars, NOT canvas scatter) ──
+function drawSeasonOverviewStrip(sorted) {
+    const wrap = document.getElementById('seasonStripWrap');
+    if (sorted.length < 2) { wrap.style.display = 'none'; return; }
+    wrap.style.display = 'block';
+
+    const chart = document.getElementById('seasonStripChart');
+    const maxVal = Math.max(...sorted.map(c => Math.abs(c.fr_per_100)), 0.05);
+
+    chart.innerHTML = sorted.map((c, i) => {
+        const pct = Math.abs(c.fr_per_100) / maxVal * 50;
         const isPos = c.fr_per_100 >= 0;
         const color = isPos ? '#27ae60' : '#e74c3c';
         const sign = isPos ? '+' : '';
         const barStyle = isPos
             ? 'left:50%;width:' + pct + '%;background:' + color
             : 'right:50%;width:' + pct + '%;background:' + color;
-        return '<div class="strip-row" onclick="seasonShowDetail(\'' + c.catcher.replace(/'/g, "\\'") + '\')">' +
+        return '<div class="strip-row" onclick="openSeasonDetail(\'' + c.catcher.replace(/'/g, "\\'") + '\')">' +
             '<div class="strip-label">' + c.catcher + '</div>' +
             '<div class="strip-bar-wrap">' +
                 '<div style="position:absolute;left:50%;top:0;width:1px;height:18px;background:#5a2030"></div>' +
@@ -1028,77 +1170,328 @@ function seasonDrawStrip() {
     }).join('');
 }
 
-// ── Detail view ──
-function seasonShowDetail(catcherName) {
-    document.getElementById('seasonLeaderboardView').style.display = 'none';
-    document.getElementById('seasonDetailView').style.display = 'block';
-
-    const entry = seasonLeaderboard.find(c => c.catcher === catcherName);
+// ── Season Detail View ──
+function openSeasonDetail(name) {
+    const entry = seasonLeaderboard.find(c => c.catcher === name);
     if (!entry) return;
 
-    document.getElementById('seasonDetailName').textContent = catcherName;
+    document.getElementById('seasonDashboard').style.display = 'none';
+    document.getElementById('seasonDetailView').style.display = 'block';
+    document.getElementById('seasonDetailName').textContent = name;
 
     const valColor = v => v > 0 ? '#27ae60' : v < 0 ? '#e74c3c' : '#e0e0e0';
     const sign = v => v > 0 ? '+' : '';
 
-    document.getElementById('seasonDetailCards').innerHTML =
-        '<div class="stat-card"><div class="label">Called Pitches</div><div class="value" style="color:#e0e0e0">' + entry.called + '</div></div>' +
-        '<div class="stat-card"><div class="label">SAE/100</div><div class="value" style="color:' + valColor(entry.sae_per_100) + '">' + sign(entry.sae_per_100) + entry.sae_per_100 + '</div></div>' +
-        '<div class="stat-card"><div class="label">FR/100</div><div class="value" style="color:' + valColor(entry.fr_per_100) + '">' + sign(entry.fr_per_100) + entry.fr_per_100 + '</div></div>' +
-        '<div class="stat-card"><div class="label">Total SAE</div><div class="value" style="color:' + valColor(entry.total_sae) + '">' + sign(entry.total_sae) + entry.total_sae + '</div></div>' +
-        '<div class="stat-card"><div class="label">Total FR</div><div class="value" style="color:' + valColor(entry.total_fr) + '">' + sign(entry.total_fr) + entry.total_fr + '</div></div>';
+    // Borderline stats
+    const blPitches = entry.pitches.filter(p => p.probSL >= 0.20 && p.probSL <= 0.80);
+    const blStrikes = blPitches.filter(p => p.called_strike).length;
+    const blStrPct = blPitches.length > 0 ? (blStrikes / blPitches.length * 100).toFixed(1) : '0.0';
 
-    // Count breakdown
+    document.getElementById('seasonDetailStats').innerHTML = [
+        {label:'Called Pitches', val: entry.called.toLocaleString(), color:'#e0e0e0'},
+        {label:'Actual Strikes', val: entry.actual_strikes, color:'#e0e0e0'},
+        {label:'Expected Strikes', val: entry.expected_strikes, color:'#e0e0e0'},
+        {label:'SAE', val: sign(entry.total_sae) + entry.total_sae, color: valColor(entry.total_sae)},
+        {label:'SAE/100', val: sign(entry.sae_per_100) + entry.sae_per_100, color: valColor(entry.sae_per_100)},
+        {label:'Framing Runs', val: sign(entry.total_fr) + entry.total_fr, color: valColor(entry.total_fr)},
+        {label:'FR/100', val: sign(entry.fr_per_100) + entry.fr_per_100, color: valColor(entry.fr_per_100)},
+        {label:'Borderline', val: blPitches.length + ' (' + blStrPct + '% str)', color:'#c0a080'},
+    ].map(s => '<div class="stat-card"><div class="label">' + s.label + '</div><div class="value" style="color:' + s.color + '">' + s.val + '</div></div>').join('');
+
+    // Draw all detail charts
+    drawSeasonScatter(entry);
+    drawSeasonZoneHeatmap(entry);
+    drawSeasonCountChart(entry);
+    drawSeasonPitchTypeChart(entry);
+    drawSeasonBorderline(entry);
+}
+
+const _sZe = 1.15; // zone edge in normalized coords
+function _sToX(x, m, pW) { return m + pW * ((x + 3) / 6); }
+function _sToY(y, m, pH) { return m + pH * (1 - (y + 3) / 6); }
+
+// ── Season Framing Scatter (zone-normalized coords, zone at +/-1.15) ──
+function drawSeasonScatter(data) {
+    const canvas = document.getElementById('seasonDetailScatter');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    const m = 40, pW = W-2*m, pH = H-2*m;
+    const toX = x => _sToX(x, m, pW), toY = y => _sToY(y, m, pH);
+
+    // Zone rectangle at +/-1.15
+    ctx.strokeStyle = '#B29D6C'; ctx.lineWidth = 2;
+    ctx.strokeRect(toX(-_sZe), toY(_sZe), toX(_sZe)-toX(-_sZe), toY(-_sZe)-toY(_sZe));
+
+    data.pitches.forEach(p => {
+        const sae = p.sae;
+        let color;
+        if (Math.abs(sae) < 0.15) color = 'rgba(100,100,100,0.3)';
+        else if (sae > 0) color = 'rgba(39,174,96,' + Math.min(Math.abs(sae)*1.5,0.85) + ')';
+        else color = 'rgba(231,76,60,' + Math.min(Math.abs(sae)*1.5,0.85) + ')';
+        ctx.beginPath(); ctx.arc(toX(p.x), toY(p.y), 3.5, 0, Math.PI*2); ctx.fillStyle = color; ctx.fill();
+    });
+
+    ctx.fillStyle = '#666'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+    for (let x = -2; x <= 2; x++) ctx.fillText(x, toX(x), H-m+15);
+    ctx.textAlign = 'right';
+    for (let y = -2; y <= 2; y++) ctx.fillText(y, m-5, toY(y)+4);
+}
+
+// ── Season Zone Heatmap (3x3 grid, SAE/100 per region) ──
+function drawSeasonZoneHeatmap(data) {
+    const canvas = document.getElementById('seasonZoneHeatmap');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    // Compute 3x3 zone grid from x/y coordinates
+    // Zone edges at +/-1.15 in normalized coords
+    const ze = _sZe;
+    const thirdW = (2 * ze) / 3;
+    const grid = [];
+    for (let ri = 0; ri < 3; ri++) {
+        grid[ri] = [];
+        for (let ci = 0; ci < 3; ci++) {
+            grid[ri][ci] = { n: 0, sae: 0 };
+        }
+    }
+
+    data.pitches.forEach(p => {
+        const x = p.x, y = p.y;
+        // Only pitches roughly in zone area
+        if (x < -ze || x > ze || y < -ze || y > ze) return;
+        const col = Math.min(2, Math.max(0, Math.floor((x + ze) / thirdW)));
+        const row = Math.min(2, Math.max(0, Math.floor((ze - y) / thirdW))); // top = row 0
+        grid[row][col].n++;
+        grid[row][col].sae += p.sae;
+    });
+
+    // Compute SAE/100
+    grid.forEach(row => row.forEach(cell => {
+        cell.sae_per_100 = cell.n > 0 ? Math.round(cell.sae / cell.n * 10000) / 100 : 0;
+    }));
+
+    const mg = 50, gW = W - 2*mg, gH = H - 2*mg;
+    const cellW = gW / 3, cellH = gH / 3;
+
+    let maxVal = 1;
+    grid.forEach(row => row.forEach(c => { maxVal = Math.max(maxVal, Math.abs(c.sae_per_100)); }));
+
+    grid.forEach((row, ri) => {
+        row.forEach((cell, ci) => {
+            const x = mg + ci * cellW, y = mg + ri * cellH;
+            const t = cell.sae_per_100 / maxVal;
+            let r, g, b;
+            if (t >= 0) { r = Math.round(26 + (39-26)*t); g = Math.round(26 + (174-26)*t); b = Math.round(26 + (96-26)*t); }
+            else { const a = -t; r = Math.round(26 + (231-26)*a); g = Math.round(26 + (76-26)*a); b = Math.round(26 + (60-26)*a); }
+            ctx.fillStyle = 'rgb(' + r + ',' + g + ',' + b + ')';
+            ctx.fillRect(x+1, y+1, cellW-2, cellH-2);
+
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center';
+            const sgn = cell.sae_per_100 > 0 ? '+' : '';
+            ctx.fillText(sgn + cell.sae_per_100, x + cellW/2, y + cellH/2 - 5);
+            ctx.font = '11px sans-serif'; ctx.fillStyle = '#ccc';
+            ctx.fillText('SAE/100', x + cellW/2, y + cellH/2 + 12);
+            ctx.font = '10px sans-serif'; ctx.fillStyle = '#aaa';
+            ctx.fillText('(' + cell.n + ' pitches)', x + cellW/2, y + cellH/2 + 26);
+        });
+    });
+
+    // Zone border and grid lines
+    ctx.strokeStyle = '#B29D6C'; ctx.lineWidth = 2;
+    ctx.strokeRect(mg, mg, gW, gH);
+    ctx.strokeStyle = '#B29D6C'; ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(mg+cellW, mg); ctx.lineTo(mg+cellW, mg+gH);
+    ctx.moveTo(mg+2*cellW, mg); ctx.lineTo(mg+2*cellW, mg+gH);
+    ctx.moveTo(mg, mg+cellH); ctx.lineTo(mg+gW, mg+cellH);
+    ctx.moveTo(mg, mg+2*cellH); ctx.lineTo(mg+gW, mg+2*cellH);
+    ctx.stroke();
+
+    // Labels
+    ctx.fillStyle = '#888'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Inside', mg + cellW/2, mg - 8);
+    ctx.fillText('Middle', mg + 1.5*cellW, mg - 8);
+    ctx.fillText('Outside', mg + 2.5*cellW, mg - 8);
+    ctx.save(); ctx.translate(mg - 12, mg + cellH/2); ctx.rotate(-Math.PI/2); ctx.fillText('High', 0, 0); ctx.restore();
+    ctx.save(); ctx.translate(mg - 12, mg + 1.5*cellH); ctx.rotate(-Math.PI/2); ctx.fillText('Mid', 0, 0); ctx.restore();
+    ctx.save(); ctx.translate(mg - 12, mg + 2.5*cellH); ctx.rotate(-Math.PI/2); ctx.fillText('Low', 0, 0); ctx.restore();
+}
+
+// ── Season SAE by Count (vertical bar chart) ──
+function drawSeasonCountChart(data) {
+    const canvas = document.getElementById('seasonCountChart');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    // Group by count
     const countMap = {};
-    entry.pitches.forEach(p => {
-        if (!countMap[p.count]) countMap[p.count] = { count: p.count, n: 0, sae: 0, fr: 0 };
+    data.pitches.forEach(p => {
+        if (!countMap[p.count]) countMap[p.count] = { count: p.count, n: 0, sae: 0 };
         countMap[p.count].n++;
         countMap[p.count].sae += p.sae;
-        countMap[p.count].fr += p.framing_runs;
     });
-    const countRows = Object.values(countMap).sort((a, b) => {
-        const [ab, as_] = a.count.split('-').map(Number);
-        const [bb, bs] = b.count.split('-').map(Number);
-        return ab - bb || as_ - bs;
+
+    const counts = Object.values(countMap)
+        .filter(c => c.n >= 5)
+        .map(c => ({ ...c, sae_per_100: Math.round(c.sae / c.n * 10000) / 100 }))
+        .sort((a, b) => {
+            const [ab, as_] = a.count.split('-').map(Number);
+            const [bb, bs] = b.count.split('-').map(Number);
+            return ab - bb || as_ - bs;
+        });
+
+    if (counts.length === 0) return;
+
+    const m = {top: 20, right: 20, bottom: 40, left: 50};
+    const pW = W - m.left - m.right, pH = H - m.top - m.bottom;
+    const barW = Math.min(40, pW / counts.length - 8);
+    const maxVal = Math.max(...counts.map(c => Math.abs(c.sae_per_100)), 1);
+
+    const centerY = m.top + pH / 2;
+    ctx.strokeStyle = '#555'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(m.left, centerY); ctx.lineTo(W - m.right, centerY); ctx.stroke();
+
+    counts.forEach((c, i) => {
+        const x = m.left + (i + 0.5) * (pW / counts.length) - barW / 2;
+        const barH = (c.sae_per_100 / maxVal) * (pH / 2);
+        const color = c.sae_per_100 >= 0 ? '#27ae60' : '#e74c3c';
+        ctx.fillStyle = color;
+        if (c.sae_per_100 >= 0) ctx.fillRect(x, centerY - barH, barW, barH);
+        else ctx.fillRect(x, centerY, barW, -barH);
+
+        ctx.fillStyle = '#c0c8d0'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(c.count, x + barW/2, H - m.bottom + 15);
+
+        ctx.fillStyle = '#aaa'; ctx.font = '9px sans-serif';
+        const sgn = c.sae_per_100 > 0 ? '+' : '';
+        const labelY = c.sae_per_100 >= 0 ? centerY - barH - 5 : centerY - barH + 12;
+        ctx.fillText(sgn + c.sae_per_100, x + barW/2, labelY);
     });
-    document.getElementById('seasonCountTable').innerHTML = countRows.map(c => {
-        const sae = Math.round(c.sae * 10) / 10;
-        const fr = Math.round(c.fr * 100) / 100;
-        const sc = sae > 0 ? '#27ae60' : sae < 0 ? '#e74c3c' : '#aab7c4';
-        const fc = fr > 0 ? '#27ae60' : fr < 0 ? '#e74c3c' : '#aab7c4';
-        return '<tr><td style="text-align:left;font-weight:600">' + c.count + '</td>' +
-            '<td>' + c.n + '</td>' +
-            '<td style="color:' + sc + ';font-weight:700">' + (sae > 0 ? '+' : '') + sae + '</td>' +
-            '<td style="color:' + fc + ';font-weight:700">' + (fr > 0 ? '+' : '') + fr + '</td></tr>';
-    }).join('');
+
+    ctx.save(); ctx.translate(12, H/2); ctx.rotate(-Math.PI/2);
+    ctx.fillStyle = '#888'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('SAE/100', 0, 0); ctx.restore();
 }
 
-function seasonBackToLeaderboard() {
+// ── Season SAE by Pitch Type (horizontal bar chart) ──
+function drawSeasonPitchTypeChart(data) {
+    const canvas = document.getElementById('seasonPitchTypeChart');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    // Group by pitch type
+    const ptMap = {};
+    data.pitches.forEach(p => {
+        const pt = TRUMEDIA_PT[p.pitchType] || p.pitchType || 'Unknown';
+        if (!ptMap[pt]) ptMap[pt] = { pitch_type: pt, n: 0, sae: 0 };
+        ptMap[pt].n++;
+        ptMap[pt].sae += p.sae;
+    });
+
+    const pts = Object.values(ptMap)
+        .filter(p => p.n >= 10)
+        .map(p => ({ ...p, sae_per_100: Math.round(p.sae / p.n * 10000) / 100 }))
+        .sort((a, b) => b.sae_per_100 - a.sae_per_100);
+
+    if (pts.length === 0) return;
+
+    const m = {top: 15, right: 20, bottom: 30, left: 80};
+    const pW = W - m.left - m.right, pH = H - m.top - m.bottom;
+    const barH = Math.min(28, pH / pts.length - 6);
+    const maxVal = Math.max(...pts.map(p => Math.abs(p.sae_per_100)), 1);
+    const centerX = m.left + pW / 2;
+
+    ctx.strokeStyle = '#555'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(centerX, m.top); ctx.lineTo(centerX, H - m.bottom); ctx.stroke();
+
+    pts.forEach((p, i) => {
+        const y = m.top + i * (barH + 6);
+        const bW = (p.sae_per_100 / maxVal) * (pW / 2);
+        const color = p.sae_per_100 >= 0 ? '#27ae60' : '#e74c3c';
+        ctx.fillStyle = color;
+        if (p.sae_per_100 >= 0) ctx.fillRect(centerX, y, bW, barH);
+        else ctx.fillRect(centerX + bW, y, -bW, barH);
+
+        ctx.fillStyle = '#c0c8d0'; ctx.font = '11px sans-serif'; ctx.textAlign = 'right';
+        ctx.fillText(p.pitch_type + ' (' + p.n + ')', m.left - 5, y + barH/2 + 4);
+
+        ctx.fillStyle = '#aaa'; ctx.font = '9px sans-serif';
+        ctx.textAlign = p.sae_per_100 >= 0 ? 'left' : 'right';
+        const sgn = p.sae_per_100 > 0 ? '+' : '';
+        ctx.fillText(sgn + p.sae_per_100, centerX + bW + (p.sae_per_100 >= 0 ? 5 : -5), y + barH/2 + 3);
+    });
+}
+
+// ── Season Borderline Scatter (non-borderline gray, borderline red/blue) ──
+function drawSeasonBorderline(data) {
+    const canvas = document.getElementById('seasonBorderlineScatter');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    const m = 40, pW = W-2*m, pH = H-2*m;
+    const toX = x => _sToX(x, m, pW), toY = y => _sToY(y, m, pH);
+
+    // Zone
+    ctx.strokeStyle = '#B29D6C'; ctx.lineWidth = 2;
+    ctx.strokeRect(toX(-_sZe), toY(_sZe), toX(_sZe)-toX(-_sZe), toY(-_sZe)-toY(_sZe));
+
+    // Non-borderline in gray
+    data.pitches.forEach(p => {
+        if (p.probSL >= 0.20 && p.probSL <= 0.80) return;
+        ctx.beginPath(); ctx.arc(toX(p.x), toY(p.y), 2.5, 0, Math.PI*2);
+        ctx.fillStyle = 'rgba(80,80,80,0.15)'; ctx.fill();
+    });
+    // Borderline colored by outcome
+    data.pitches.forEach(p => {
+        if (p.probSL < 0.20 || p.probSL > 0.80) return;
+        ctx.beginPath(); ctx.arc(toX(p.x), toY(p.y), 4, 0, Math.PI*2);
+        ctx.fillStyle = p.called_strike ? 'rgba(231,76,60,0.7)' : 'rgba(52,152,219,0.7)';
+        ctx.fill();
+    });
+
+    const bl = data.pitches.filter(p => p.probSL >= 0.20 && p.probSL <= 0.80);
+    const blStr = bl.filter(p => p.called_strike).length;
+    document.getElementById('seasonBorderlineStats').textContent =
+        bl.length + ' borderline pitches | ' + (bl.length > 0 ? (blStr/bl.length*100).toFixed(1) : 0) + '% called strikes';
+}
+
+function closeSeasonDetail() {
     document.getElementById('seasonDetailView').style.display = 'none';
-    document.getElementById('seasonLeaderboardView').style.display = 'block';
+    document.getElementById('seasonDashboard').style.display = 'block';
 }
 
-// ── Clear all ──
+// ── Clear all season data ──
 function seasonClearAll() {
     if (!confirm('Clear all season data? This cannot be undone.')) return;
     localStorage.removeItem(SEASON_STORAGE_KEY);
     seasonPitches = [];
     seasonLeaderboard = [];
     seasonPendingFiles = [];
-    document.getElementById('seasonResults').style.display = 'none';
     document.getElementById('seasonFileNames').textContent = '';
-    document.getElementById('seasonAnalyzeBtn').disabled = true;
     document.getElementById('seasonCsvFiles').value = '';
+    document.getElementById('seasonAnalyzeBtn').disabled = true;
+    document.getElementById('seasonTableWrap').style.display = 'none';
+    document.getElementById('seasonBarsWrap').style.display = 'none';
+    document.getElementById('seasonStripWrap').style.display = 'none';
+    document.getElementById('seasonDashGrid').innerHTML = '';
+    document.getElementById('seasonDashEmpty').style.display = 'block';
+    document.getElementById('seasonDashCount').textContent = '';
+    document.getElementById('seasonDetailView').style.display = 'none';
+    document.getElementById('seasonDashboard').style.display = 'block';
+    document.getElementById('seasonMethodology').style.display = 'none';
 }
 
-// ── Auto-load stored data on page load ──
+// ── Auto-load stored season data on page load ──
 (function initSeason() {
     const stored = seasonLoadFromStorage();
     if (stored && stored.length > 0) {
         seasonPitches = seasonScorePitches(stored);
         if (seasonPitches.length > 0) {
             seasonLeaderboard = seasonBuildLeaderboard(seasonPitches);
-            // Enable analyze button so user can add more files
             document.getElementById('seasonAnalyzeBtn').disabled = false;
         }
     }
